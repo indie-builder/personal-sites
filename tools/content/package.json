@@ -36,13 +36,13 @@
     "github:starred:run": "bun scripts/github-starred.mjs run"
   },
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "1.4.0",
-    "@huggingface/transformers": "4.3.1",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@huggingface/transformers": "4.3.2",
     "@site/effect": "workspace:*",
     "@site/public-data": "workspace:*",
-    "@supabase/supabase-js": "2.118.0",
-    "better-sqlite3": "^13.0.3",
-    "effect": "4.0.6",
+    "@supabase/supabase-js": "2.120.0",
+    "better-sqlite3": "^13.2.0",
+    "effect": "4.2.0",
     "sqlite-vec": "0.1.9"
   },
   "devDependencies": {

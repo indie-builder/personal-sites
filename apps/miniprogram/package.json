@@ -13,11 +13,11 @@
   },
   "dependencies": {
     "@site/effect": "workspace:*",
-    "effect": "4.0.6"
+    "effect": "4.2.0"
   },
   "devDependencies": {
-    "bun-types": "1.4.3",
+    "bun-types": "1.4.5",
     "esbuild": "0.28.2",
-    "miniprogram-api-typings": "5.2.3"
+    "miniprogram-api-typings": "5.3.1"
   }
 }

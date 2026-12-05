@@ -17,6 +17,6 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.3"
+          bun-version: "1.4.5"
       - name: Verify Git storage boundary
         run: bun scripts/verify-git-safety.mjs --range "$GITHUB_SHA"
