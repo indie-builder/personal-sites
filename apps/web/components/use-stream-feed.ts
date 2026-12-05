@@ -107,7 +107,10 @@ export function useStreamFeed<
   const writesEnabledRef = useRef(false);
   const latestRef = useRef({ hasMore, items });
   const extraRef = useRef(snapshotExtra);
-  extraRef.current = snapshotExtra;
+
+  useEffect(() => {
+    extraRef.current = snapshotExtra;
+  }, [snapshotExtra]);
 
   // 仅挂载时执行：首渲染仍用 SSR 数据（无水合不一致），layout effect 里的
   // setState 会在绘制前同步重渲染，访客看不到从初始条数跳回完整列表的过程。

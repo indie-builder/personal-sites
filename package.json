@@ -2,7 +2,7 @@
   "name": "chen-yuan-personal-site",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.4.5",
   "engines": {
     "node": ">=24.21.0 <25"
   },
@@ -70,17 +70,21 @@
     "github:starred:run": "bun run --filter @site/content github:starred:run"
   },
   "overrides": {
-    "fflate@0.7.3": "0.7.5",
-    "ip-address": "10.7.4",
-    "katex": "0.19.0"
+    "cross-spawn@7.0.6": "7.1.2",
+    "fast-uri@3.1.8": "3.1.9",
+    "ip-address": "10.7.7",
+    "katex": "0.19.1",
+    "minimatch@11.0.9": "11.0.10",
+    "systeminformation@5.33.10": "5.33.32",
+    "undici@7.29.1": "7.30.5"
   },
   "devDependencies": {
-    "@shadcn/lint": "^0.2.3",
-    "@types/node": "24.19.2",
+    "@shadcn/lint": "^0.2.5",
+    "@types/node": "24.19.4",
     "@typescript/native": "npm:typescript@7.0.2",
-    "oxlint": "^1.89.0",
-    "portless": "^0.15.9",
-    "turbo": "2.11.10",
+    "oxlint": "^1.96.0",
+    "portless": "^0.19.0",
+    "turbo": "2.11.13",
     "typescript": "7.0.2"
   }
 }

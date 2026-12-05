@@ -5,7 +5,7 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import viteReact from "@vitejs/plugin-react";
 
-import { SECURITY_HEADERS, STATIC_IMAGE_CACHE_CONTROL } from "./lib/security-headers";
+import { SECURITY_HEADERS, STATIC_IMAGE_CACHE_CONTROL } from "./lib/security-headers.ts";
 
 export default defineConfig({
   resolve: {

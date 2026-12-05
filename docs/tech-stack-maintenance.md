@@ -115,32 +115,33 @@ JS 使用 `bun outdated`、`bun audit --json` 辅助检查（Bun 无 `--prod` / 
 
 报告保持简洁，提供必要的文件或 PR 链接。版本检查失败、无补丁公告和停止维护的依赖都要保留在结果里。不要承诺会自动定期执行；需要持久调度时另行配置 GitHub Actions 等服务，复用本 SOP 的规则。
 
-## 版本基线（2026-10-18）
+## 版本基线（2026-12-06）
 
 README 只保留栈型概述。下表是本轮维护的版本快照，仅作参考；维护时仍按本文流程从仓库与官方发布源实时核对，精确依赖以各工作区 `package.json`、`bun.lock` 和 `android/gradle/libs.versions.toml` 为准。
 
 | 层 | 版本 |
 | --- | --- |
-| Web | TanStack Start 1.169.4（TanStack Router 1.170.46、Vite 8.3.5、Nitro 3.0.260903-beta）、React 19.3.1、Tailwind CSS 4.3.3、shadcn CLI 4.22.1 / `@shadcn/react` 0.3.1、Radix UI 1.8.1、Motion 14.6.0（入场透明度与位移可能拆成多次 WAAPI 调用；`open-source-motion` 按行校验时长及 reduced-motion 终态）、Lucide 1.61.0；部署在 Vercel |
-| 运行时与工程工具 | Node.js `>=24.21.0 <25`（LTS，本机 24.22.0，Vercel 支持上限 24.x）、Bun 1.4.3（包管理器与默认脚本/测试运行时）、TypeScript 7.0.2、`@types/node` 24.19.2（对齐 Node 24 运行时）、Effect 4.0.6、Turbo 2.11.10、oxlint 1.89.0、Portless 0.15.9；测试使用 Vitest 5.0.5、Vite 8.3.5 与 Playwright 1.64.1 |
-| 数据与 AI | Supabase JS 2.118.0、better-sqlite3 13.0.3、AI SDK 7.0.150 / Anthropic 4.0.87、Pi 1.4.0、Transformers.js 4.3.1、sqlite-vec 0.1.9 |
-| 原生客户端（Android） | AGP 9.4.1、Gradle 9.8.2、Kotlin 2.4.21、Compose BOM 2026.09.00、CommonMark 0.30.1、compileSdk 37.1（minSdk 31，Android 12+）、JDK 17+ |
-| 原生客户端（iOS） | Swift 6 语言模式、SwiftUI、iOS 26+，无第三方依赖 |
+| Web | TanStack Start 1.170.0（TanStack Router 1.170.46、Vite 8.4.1、Nitro 3.0.260903-beta）、React 19.3.1、Tailwind CSS 4.3.5、shadcn CLI 4.24.1 / `@shadcn/react` 0.3.1、Radix UI 1.8.2、Motion 15.0.1（组动画改经 `new Animation(new KeyframeEffect(...))` 合成，`open-source-motion` 同时拦截 `Element.prototype.animate` 与 `KeyframeEffect`）、Lucide 1.88.0、OpenUI Lang 1.2.1 / UI 0.20.3、Satori 0.64.3、KaTeX 0.19.1；部署在 Vercel |
+| 运行时与工程工具 | Node.js `>=24.21.0 <25`（本机 24.22.2，Vercel 24.x/26.x 均受支持，26.x LTS 留作独立主版本评估）、Bun 1.4.5（包管理器、CI 与默认脚本/测试运行时）、TypeScript 7.0.2、`@types/node` 24.19.4（对齐 Node 24 运行时）、Effect 4.2.0、Turbo 2.11.13、oxlint 1.96.0、`@shadcn/lint` 0.2.5、Portless 0.19.0；测试使用 Vitest 5.1.2、jsdom 31.0.1、Playwright 1.65.2、`e2e` 0.26.1 / `@e2e-dev/web` 0.17.2 |
+| 数据与 AI | Supabase JS 2.120.0、better-sqlite3 13.2.0、AI SDK 7.1.1 / Anthropic 4.0.115、Pi 1.8.0、Transformers.js 4.3.2、sqlite-vec 0.1.9 |
+| 原生客户端（Android） | AGP 9.5.3、Gradle 9.9.3、Kotlin 2.5.0、Compose BOM 2026.12.00、Lifecycle 2.11.1、kotlinx-serialization 1.13.0、OkHttp 5.5.1、Haze 2.2.0、CommonMark 0.33.0、compileSdk 37.1（minSdk 31，Android 12+）、JDK 17+ |
+| 原生客户端（iOS） | Xcode 27.0（27A266a）、Swift 6 语言模式、SwiftUI、iOS 26+，无第三方依赖 |
+| 原生客户端（微信小程序） | Effect 4.2.0、`bun-types` 1.4.5、`miniprogram-api-typings` 5.3.1、esbuild 0.28.2 |
 
 ## 依赖审计遗留
 
-2026-10-18 `bun audit --json` 剩余 1 项告警：`braces` 3.0.3 高危来自 shadcn CLI 的开发间接依赖，上游暂无修复版（[GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)，跟踪 [#73](https://github.com/indie-builder/personal-sites/issues/73)）。退出码 1 表示仍有该告警，不能报审计全绿。
+2026-12-06 `bun audit --json` 剩余 1 项高危告警：`zod` 3.25.76（[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)，`<4.6.6`）来自 `@openuidev/react-ui` 0.20.3 → `@openuidev/react-headless` → `@ag-ui/core` 0.0.53 精确锁定的 Zod 3 路径，Zod 3 无稳定修复版且不能跨大版本覆盖为 Zod 4。所有 Zod 4 路径已解析至 4.6.7；此前记录的 `braces` 3.0.3 告警不再出现在当前审计结果中。
 
 本轮补丁与再次处理条件：
 
-- `fflate` 中危（[GHSA-px8p-9vwx-vf98](https://github.com/advisories/GHSA-px8p-9vwx-vf98)）通过根 `overrides` 的 `fflate@0.7.3 → 0.7.5` 修复 Satori / `@shuding/opentype.js` 路径，保留 fast-png 的安全版本 0.8.3。OG 图片单测与生产构建通过；上游更新约束后优先移除覆盖。
-- `ip-address` 中危（[GHSA-rxp7-6hxx-x8q5](https://github.com/advisories/GHSA-rxp7-6hxx-x8q5)，Quadratic ReDoS）修复版本 10.7.4；上游 `express-rate-limit` 8.6.0 与 `socks` 2.8.10 均精确锁定 `10.7.3`，通过根 `overrides` 的 `ip-address → 10.7.4` 修复，仅影响开发服务端依赖，`bun audit` 该项消失。上游放宽约束后移除覆盖。
-- KaTeX 低危（[GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7)）修复下限为 0.18.2；2026-10-18 进一步更新到稳定版 0.19.0，根 `overrides` 与 Web 直接依赖固定同版，覆盖仍声明 `^0.16.0` 的 `rehype-katex` / `micromark-extension-math`。Web 显式依赖同版 KaTeX，`AskAnswer` 懒加载其完整 CSS，避免新版类名与旧样式不匹配。真实 OpenUI TextContent 已验证行内公式、块级分式和上下标；浏览器回归覆盖 1440、320、390px 与横屏。上游正式支持补丁后移除覆盖，跟踪 [#74](https://github.com/indie-builder/personal-sites/issues/74)。
-- Motion 的多次 WAAPI 调用来自按属性拆分；专项测试改为按列表行归组验证 300ms 揭示时长，保留前八行上限及 reduced-motion 静态终态。专项 5 例与首例重复 3 次均通过（14.3.0 与 14.4.0 均验证）。
+- 移除根 `overrides` 中的 `fflate@0.7.3 → 0.7.5`：`satori` 0.64.3 已直接依赖 `fflate` 0.7.5，无需继续覆盖。
+- `ip-address` 覆盖更新到 10.7.7（`socks` 2.8.10 仍锁定 10.7.3），`katex` 覆盖更新到 0.19.1（`rehype-katex` / `micromark-extension-math` 仍声明 0.16.47）。
+- 新增 5 项同主版本最小安全补丁覆盖，仅针对上游精确锁定受影响版本的开发/内容工具间接依赖：`cross-spawn@7.0.6 → 7.1.2`（`execa` via `shadcn`）、`fast-uri@3.1.8 → 3.1.9`（`ajv` via `e2e`/`shadcn`）、`minimatch@11.0.9 → 11.0.10`（`pi-coding-agent`）、`systeminformation@5.33.10 → 5.33.32` 与 `undici@7.29.1 → 7.30.5`（`@dotenvx/dotenvx` via `shadcn`）。上游放宽约束后优先移除。
+- `seroval`（1.8.5）、`ws`（8.23.1）、`hono` / `@hono/node-server`、`body-parser`、`qs` 及 `undici@8` 均通过直接依赖升级与锁文件刷新自然修复，未加覆盖。
 
-Android 当前 AGP / Gradle 组合高于 Kotlin 2.4.21 官方 fully-supported 矩阵上限（Gradle 9.7.0、AGP 9.3.1）。本轮 Debug 构建、30 项 JVM 单测、20 项 API 36 仪器测试及静态检查通过；这不扩大上游支持声明，后续升级继续核对兼容矩阵。
+Android 当前 AGP 9.5.3 / Gradle 9.9.3 高于 Kotlin 2.5.0 官方 fully-supported 矩阵上限（AGP 9.4.1、Gradle 9.8.1）。本轮 Debug 构建、JVM 单测及排版/开场帧静态检查通过；这不扩大上游支持声明，后续升级继续核对兼容矩阵。
 
-另有两条运行时约束。Node.js 26.12.0 属 Current 发布线，待部署平台支持后再评估 major 上界升级。`@steipete/bird` 0.8.0 已停止维护且无新版，当前仅用于离线抓取工具，按既有授权保留。
+另有两条运行时约束。Node.js 26.14.0 已成为 LTS 且 Vercel 已支持 26.x，本机当前仍运行 24.22.2，保持 `engines.node` 为 `>=24.21.0 <25`、待本机升级 Node 26 后再单独评估主版本上界。Nitro 官方 `latest` 仍为预发布版本（`3.0.261103-rc`），TypeScript 7.1 仍在 beta/rc，均暂缓。`@steipete/bird` 0.8.0 已停止维护且无新版，按既有授权保留。
 
 2026-10-18 全工作区官方版本复核：除 KaTeX 外，已跟踪的 Web、小程序、共享包及内容工具直接依赖均无新的稳定升级项。根与 Web 的 `@types/node` 从 26.6.5 对齐到 Node 24 维护线最新的 24.19.2，避免类型检查接受生产 Node 24 不具备的接口。KaTeX 0.19.0 的 strict 回调行为变化不影响当前调用方（未设置 strict 回调）；直接依赖、间接渲染器覆盖与 CSS 保持同版，四视口 OpenUI 公式回归通过。
 
@@ -149,3 +150,5 @@ Nitro 的官方 `latest` 仍为 3.0.260903-beta，维持现有版本，不切换
 2026-10-19 全工作区复核：升级 `@shadcn/lint` 0.2.3、shadcn CLI 4.22.1、Motion 14.4.0、Satori 0.63.0、postcss 8.5.31，均为当天/近期稳定补丁或小版本，无迁移指南要求。`@types/node` 保持 24.19.2（Node 24 维护线最新，26.6.5 仅对应 Node 26 Current）。Android 版本目录、Gradle wrapper、Bun 1.4.3、Node 24.22.0、浏览器端 Remotion 4.0.536 及独立 iOS 工程均无新版；Nitro 仍只有 beta `latest`。`braces` 3.0.3 上游 latest 仍为 3.0.3，告警状态不变。
 
 2026-10-23 全工作区复核：升级均为近期稳定补丁/小版本，无迁移指南要求——Web `@tanstack/react-start` 1.169.4、`@tanstack/react-router` 1.170.46、`ai` 7.0.150、`@ai-sdk/anthropic` 4.0.87、`motion` 14.6.0、`lucide-react` 1.61.0、`satori` 0.63.2、`vite` 8.3.5；根 `effect` 4.0.6（传入 Web / public-data / effect 包 / content / 小程序）、`turbo` 2.11.10、`oxlint` 1.89.0、`portless` 0.15.9；数据侧 `@earendil-works/pi-coding-agent` 1.4.0；Android Gradle wrapper 9.8.1 → 9.8.2。新增 `ip-address` 覆盖到 10.7.4 修复中危告警。`@types/node` 保持 24.19.2（24 线最新即为 24.19.2）。`bun-types` 暂留 1.4.3，与 `packageManager` 锁定的 Bun 1.4.3 运行时保持同版；Bun 1.4.4 刚发布一天，随运行时一起评估。AGP / Kotlin / Compose BOM、iOS 工程、浏览器端本地 Remotion 4.0.536 无新版；Nitro `latest` 仍为 beta。验证：typecheck / lint / test（web 234、content 23、repo 27）/ build 通过；`test:e2e` 109 例通过，1 例 `curation-detail` agent 用例因 e2e 模型供应商余额不足（`[1113]`）失败，属环境问题非回归；`test:e2e:touch` 16 例通过；Android Debug 构建与 JVM 单测通过；dev 模式 Vite 8.3.5 启动、`/` 与 `/curation` 返回 200。
+
+2026-12-06 全工作区升级：推进 Bun 至 1.4.5（含 CI 工作流、`bun-types` 与文档），升级 Web / 共享包 / 小程序 / 内容工具与 Android 全栈稳定版本（含 Motion 14.6.0 → 15.0.1、jsdom 30.1.3 → 31.0.1、Effect 4.0.6 → 4.2.0、AI SDK 7.0.150 → 7.1.1、OpenUI 1.2.1 / 0.20.3、TanStack Start 1.170.0、Vite 8.4.1、Vitest 5.1.2、Playwright 1.65.2、`e2e` 0.26.1、oxlint 1.96.0、Portless 0.19.0、Pi 1.8.0、AGP 9.5.3、Gradle 9.9.3、Kotlin 2.5.0、Compose BOM 2026.12.00、Haze 2.2.0、CommonMark 0.33.0）。随升级顺手适配了 5 处工具链契约变更：`use-stream-feed.ts` 将渲染期写 ref 移入 `useEffect` 以满足 oxlint 1.96 `react(refs)`、`vite.config.ts` 补全 `.ts` 扩展名以消除 Vite 8.4 原生配置加载告警、`e2e/helpers/loader-key.ts` 声明 `{ auto: true }` 适配 `e2e` 0.26 懒加载 fixture、`e2e/open-source-motion.e2e.ts` 同步拦截 Motion 15 的 `KeyframeEffect`、`e2e/reading-mode.e2e.ts` 等待 FLIP 过渡结束、`e2e/stream-load-more-resilience.e2e.ts` 改用轮询断言 `toContainText`。被忽略的本地 `video-promo/remotion` 工程单独更新至 Remotion 4.0.548、`@types/react` 19.3.3、Bun 1.4.5、`fast-uri` 3.1.9，冻结安装与 `tsc --noEmit` 通过（保留在本地未入库）。验证：`bun install --frozen-lockfile`、`bun run typecheck`（5/5）、`bun run lint`（6/6）、`bun run test`（web 247、effect 4、public-data、miniprogram、content、repo 33 全绿）、`bun run build`（Web + 小程序）、`test:e2e:touch`（16/16）、小程序 `test:e2e` 与 `check:templates`（wcc/wcsc 8 页）、Vite 8.4.1 dev 模式（`/curation`、`/open-source` 返回 200）、Android `:app:assembleDebug` + `:app:testDebugUnitTest` + 排版/开场帧静态检查、iOS Xcode 27.0 / iPhone 18 Pro 模拟器 `ChenYuanSiteTests` 全绿。Web `test:e2e` 中 `curation-detail` agent 用例因本机模型网关缺少 `group/flash` 映射失败，`avatar-name-intro-races` 重载 `/` 超时及 `avatar-mascot` 偶发超时源于主干自 10 月 26 日起未合并的 `ai-news` 归档 PR（#168–#177）导致 `/` 每次在线拉取约 40 天 Supabase 增量（`curl` 实测 TTFB 20.4s，而 `/curation` 仅 24ms），均属环境/数据归档积压而非依赖回归。

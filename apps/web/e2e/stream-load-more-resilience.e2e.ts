@@ -31,9 +31,8 @@ test("curation stream surfaces a Chinese fallback when load more fails and recov
   await scrollToFeedEnd(browser);
   const retry = screen.getByRole("button", "重试", { exact: false });
   await expect(retry).toBeVisible();
-  const statusText = await status.textContent();
-  expect(statusText).toContain("暂时无法加载更多策展内容。");
-  expect(statusText).not.toMatch(/Unexpected token|Failed to fetch|SyntaxError/u);
+  await expect(status).toContainText("暂时无法加载更多策展内容。");
+  await expect(status).not.toContainText(/Unexpected token|Failed to fetch|SyntaxError/u);
 
   // 离开底部哨兵，避免失败期间的自动重试与手动重试竞争。
   await browser.evaluate(() => {

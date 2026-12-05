@@ -57,6 +57,7 @@ test("open-source filters cap Motion stagger and honor reduced motion", async ({
       __filterMotionCalls: { index: number; duration: number; properties: string[] }[];
     };
     const nativeAnimate = Element.prototype.animate;
+    const NativeKeyframeEffect = window.KeyframeEffect;
     const animatedProperties = (keyframes: Keyframe[] | PropertyIndexedKeyframes | null) => {
       const ignored = new Set(["offset", "composite", "easing"]);
       const frames = keyframes ? (Array.isArray(keyframes) ? keyframes : [keyframes]) : [];
@@ -68,17 +69,38 @@ test("open-source filters cap Motion stagger and honor reduced motion", async ({
       }
       return [...properties];
     };
-    testWindow.__filterMotionCalls = [];
-    Element.prototype.animate = function animate(keyframes, options) {
-      if (this instanceof HTMLLIElement && this.closest('[aria-label="已判读的开源项目"]')) {
+    const recordCall = (
+      target: Element | null,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions | KeyframeEffectOptions,
+    ) => {
+      if (target instanceof HTMLLIElement && target.closest('[aria-label="已判读的开源项目"]')) {
         const duration = typeof options === "number" ? options : options?.duration;
-        const index = this.parentElement ? Array.prototype.indexOf.call(this.parentElement.children, this) : -1;
+        const index = target.parentElement ? Array.prototype.indexOf.call(target.parentElement.children, target) : -1;
         if (typeof duration === "number" && index >= 0) {
           testWindow.__filterMotionCalls.push({ index, duration, properties: animatedProperties(keyframes) });
         }
       }
+    };
+    testWindow.__filterMotionCalls = [];
+    Element.prototype.animate = function animate(keyframes, options) {
+      recordCall(this, keyframes, options);
       return nativeAnimate.call(this, keyframes, options);
     };
+    // Motion 15 经 new Animation(new KeyframeEffect(...)) 合成 transform/opacity 组动画，
+    // 需一并拦截 KeyframeEffect 构造。
+    window.KeyframeEffect = function KeyframeEffectProxy(
+      target: Element | KeyframeEffect | null,
+      keyframes?: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeEffectOptions,
+    ) {
+      if (target instanceof Element) {
+        recordCall(target, keyframes ?? null, options);
+        return new NativeKeyframeEffect(target, keyframes ?? null, options);
+      }
+      return new NativeKeyframeEffect(target as KeyframeEffect);
+    } as unknown as typeof KeyframeEffect;
+    window.KeyframeEffect.prototype = NativeKeyframeEffect.prototype;
     return null;
   });
   // Motion 可按属性拆分 WAAPI 调用：一行允许一次 opacity + 一次 transform（拆分或合并），

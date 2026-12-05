@@ -36,6 +36,10 @@ test("profile rail can collapse into an immersive reading column", async ({ app,
   await toggle.click();
   await expect.poll(() => browser.evaluate(() => document.body.dataset.profileCollapsed ?? null)).toBe("true");
   expect(await browser.evaluate(() => Boolean((document.querySelector(".curation-home__profile") as HTMLElement | null)?.offsetParent))).toBe(false);
+  // 收起时阅读列执行 320ms FLIP 位移过渡，等动画落定后再校验最终位置。
+  await expect.poll(() => browser.evaluate(() =>
+    document.querySelector(".curation-home__feed")!.getAnimations().length,
+  )).toBe(0);
   const after = await readFeed();
   // 收起后阅读列保持原有宽度并整体左移，而不是被拉伸成满屏长行。
   expect(after.width).toBe(before.width);
