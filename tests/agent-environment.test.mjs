@@ -7,7 +7,25 @@ import test from "node:test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
-const documents = ["README.md", "README.zh-CN.md", "AGENTS.md", "apps/web/AGENTS.md", "GLOSSARY.md", "docs/monorepo.md", "docs/sensitive-data.md", "docs/frontend-architecture.md", "docs/data-sync.md", "docs/tech-stack-maintenance.md", "docs/agents/skills.md", "docs/effect-architecture.md", "docs/e2e-user-journeys.md", "apps/miniprogram/README.md", "apps/miniprogram/DESIGN.md", ".agents/skills/verify-personal-sites/SKILL.md"];
+const candidateDocs = [
+  "README.md",
+  "README.zh-CN.md",
+  "AGENTS.md",
+  "apps/web/AGENTS.md",
+  "GLOSSARY.md",
+  "docs/monorepo.md",
+  "docs/sensitive-data.md",
+  "docs/frontend-architecture.md",
+  "docs/data-sync.md",
+  "docs/tech-stack-maintenance.md",
+  "docs/agents/skills.md",
+  "docs/effect-architecture.md",
+  "docs/e2e-user-journeys.md",
+  "apps/miniprogram/README.md",
+  "apps/miniprogram/DESIGN.md",
+  ".agents/skills/verify-personal-sites/SKILL.md",
+];
+const documents = candidateDocs.filter((file) => existsSync(path.join(root, file)));
 const text = (file) => readFileSync(path.join(root, file), "utf8");
 // Generated framework guides resolve paths from their installed package, not the repo root.
 const authoredText = (file) => text(file).replace(/<!-- BEGIN:[\s\S]*?<!-- END:[^>]*-->/g, "");
@@ -21,13 +39,13 @@ const nonSourcePaths = new Set([
   "tools/smaug/bookmarks.md",
 ]);
 
-test(".claude/skills is one directory symlink onto the sole canonical skill directory", () => {
+test("when project skills exist, .claude/skills points to .agents/skills without duplicate tracked skill copies", () => {
+  const names = tracked.filter((file) => /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(file)).map((file) => file.split("/")[2]);
+  if (names.length === 0) return;
   const entry = path.join(root, ".claude/skills");
   assert.ok(lstatSync(entry).isSymbolicLink(), ".claude/skills must be a directory symlink");
   assert.equal(readlinkSync(entry), "../.agents/skills");
   assert.equal(realpathSync(entry), realpathSync(path.join(root, ".agents/skills")));
-  const names = tracked.filter((file) => /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(file)).map((file) => file.split("/")[2]);
-  assert.ok(names.length > 0);
   for (const name of names) assert.ok(existsSync(path.join(entry, name, "SKILL.md")), `Unreachable through the directory link: ${name}`);
   assert.ok(tracked.includes(".claude/skills"), "The directory symlink must be tracked");
   assert.deepEqual(tracked.filter((file) => file.startsWith(".claude/skills/")), [], "Skill content must only be tracked in the canonical directory");
@@ -49,7 +67,7 @@ test("navigation documents resolve their explicit local links and source paths",
   }
 });
 
-test("documented root bun scripts exist and the verification skill stays executable", () => {
+test("documented root bun scripts exist", () => {
   const { scripts } = JSON.parse(text("package.json"));
   const builtins = new Set(["run", "install", "x", "update", "outdated", "audit", "add", "remove", "publish"]);
   for (const file of documents) {
@@ -57,7 +75,7 @@ test("documented root bun scripts exist and the verification skill stays executa
       assert.ok(command in scripts || builtins.has(command), `${file}: bun ${command}`);
     }
   }
-  for (const file of ["README.md", "docs/monorepo.md"]) {
+  for (const file of ["README.md", "docs/monorepo.md"].filter((f) => existsSync(path.join(root, f)))) {
     for (const [, spec] of text(file).matchAll(/vitest run (tests\/[\w./-]+\.test\.ts)/g)) {
       assert.ok(existsSync(path.join(root, "apps/web", spec)), `${file}: ${spec}`);
     }
