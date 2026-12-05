@@ -1,7 +1,11 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "jsPlugins": ["@shadcn/lint", { "name": "site-effect", "specifier": "./scripts/effect-lint-plugin.mjs" }],
-  "plugins": ["react", "jsx-a11y", "nextjs"],
+  "jsPlugins": [
+    "@shadcn/lint",
+    { "name": "site-effect", "specifier": "./scripts/effect-lint-plugin.mjs" },
+    { "name": "site-arch", "specifier": "./scripts/site-arch-lint-plugin.mjs" }
+  ],
+  "plugins": ["react", "jsx-a11y"],
   "env": {
     "browser": true,
     "node": true,
@@ -22,23 +26,63 @@
   },
   "overrides": [
     {
-      "files": ["tools/content/modules/**/*.mjs"],
+      "files": [
+        "tools/content/modules/**/*.mjs",
+        "packages/public-data/src/**/*.{mjs,ts}",
+        "apps/web/lib/**/*.{ts,mjs}"
+      ],
       "rules": { "site-effect/execution-boundary": ["error", "business"] }
     },
     {
       "files": [
+        "apps/web/lib/paginated-route.ts",
+        "apps/web/lib/github-repository.server.ts"
+      ],
+      "rules": { "site-effect/execution-boundary": "off" }
+    },
+    {
+      "files": [
         "tools/content/scripts/x-curation-enrich.mjs",
+        "tools/content/scripts/x-curation-sync.mjs",
         "tools/content/scripts/douyin-curation.mjs",
-        "tools/content/scripts/ai-news-sync.mjs"
+        "tools/content/scripts/douyin-full-sync.mjs",
+        "tools/content/scripts/ai-news-sync.mjs",
+        "tools/content/scripts/github-starred.mjs",
+        "tools/content/scripts/local-vectors.mjs"
       ],
       "rules": { "site-effect/execution-boundary": ["error", "cli"] }
+    },
+    {
+      "files": [
+        "apps/web/src/**/*.{ts,tsx}",
+        "apps/web/components/**/*.{ts,tsx}",
+        "apps/web/lib/**/*.{ts,mjs}",
+        "packages/public-data/src/**/*.{ts,mjs}"
+      ],
+      "rules": {
+        "site-arch/no-exposed-secret-env": ["error", "all"],
+        "site-arch/no-sensitive-runtime-path": "error",
+        "site-arch/no-sqlite-multi-arg-max": "error"
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/routes/**/*.tsx",
+        "apps/web/components/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "site-arch/no-client-server-import": "error",
+        "site-arch/no-exposed-secret-env": ["error", "client"],
+        "site-arch/no-dark-mode-class": "error",
+        "site-arch/no-unconditional-smooth-scroll": "error"
+      }
     }
   ],
   "settings": {
     "shadcn": {
       "mergeFunctions": ["cn"],
       "variantFunctions": ["cva"],
-      "note": "设计约束见 DESIGN.md 与 AGENTS.md；颜色一律走主题语义 token。"
+      "note": "颜色一律走主题语义 token。"
     }
   },
   "ignorePatterns": [

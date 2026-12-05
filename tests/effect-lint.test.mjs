@@ -24,6 +24,8 @@ test("Effect lint enforces real execution boundaries and allows lazy cache alloc
       ["business.mjs", 'import * as E from "effect/Effect"; E["runPromise"](1);', false],
       ["business.mjs", 'import { Effect } from "effect"; export const cache = Effect.runSync(Effect.cached(Effect.succeed(1)));', true],
       ["business.mjs", 'import { Effect } from "effect"; Effect.gen(function* () { throw new Error("invalid"); });', false],
+      ["business.mjs", 'import { Effect, Schema } from "effect"; Effect.gen(function* () { return Schema.decodeUnknownSync(Schema.String)("x"); });', false],
+      ["business.mjs", 'import { Effect, Schema } from "effect"; Effect.gen(function* () { return yield* Schema.decodeUnknownEffect(Schema.String)("x"); });', true],
       ["business.mjs", 'import { Effect } from "effect"; Effect.sync(() => { throw new Error("invalid"); });', false],
       ["business.mjs", 'import { attempt } from "@site/effect"; attempt("parse", () => { throw new Error("invalid"); });', true],
       ["business.mjs", 'import { Effect } from "effect"; Effect.retry({ times: 1, schedule, while: isTransient });', true],

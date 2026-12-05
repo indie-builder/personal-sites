@@ -16,7 +16,7 @@
 - GitHub Actions 每 15 分钟探测 `/api/health/data`，连续三次异常才使任务失败（`.github/workflows/data-health.yml`）。
 - 曾使用每天 03:00 的 Codex 自动化执行上述来源；2026-10-18 检查时，本机实时调度库已无该任务。它不在仓库内，不能把旧配置或历史执行记录当作正在生效的调度；恢复后需核实启用状态、下一次时间与实际运行结果。
 
-各来源的失败分别记录，不阻止其他来源继续运行。每日动态的租约、健康状态与本机 launchd 恢复手段见[每日动态同步说明](ai-news-sync.md)。2026-10-18 的调度诊断、X 补同步及剩余限制见[X 同步恢复记录](x-sync-recovery.md)。
+各来源的失败分别记录，不阻止其他来源继续运行。每日动态的租约、健康状态与本机 launchd 恢复手段见[每日动态同步说明](ai-news-sync.md)。
 
 本机健康入口：`bun run focus:status` 汇总同步状态、公开 SQLite 与 Ask 索引健康度；`bun run health:production` 探测线上统一健康端点，失败时最多尝试三次。提交内容或配置前先跑 `bun run git:safety` 检查敏感数据边界。
 

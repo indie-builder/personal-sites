@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "agentGuidance": false,
   "globalDependencies": [
     "config/**",
     "scripts/tsc7.mjs",
@@ -13,7 +14,8 @@
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/scripts/effect-lint-plugin.mjs"
+        "$TURBO_ROOT$/scripts/effect-lint-plugin.mjs",
+        "$TURBO_ROOT$/scripts/site-arch-lint-plugin.mjs"
       ]
     },
     "//#lint:repo": {},
