@@ -172,7 +172,7 @@ export function pruneArchivedRows(client, db, deployed, { now = new Date(), dryR
     const byVersion = new Map();
     for (const row of rows) {
       const archived = readArchivedItem(db, row.id);
-      const content = Schema.decodeUnknownSync(aiNewsItemContentSchema)(row.content);
+      const content = yield* Schema.decodeUnknownEffect(aiNewsItemContentSchema)(row.content);
       if (content.publishedAt) content.publishedAt = new Date(content.publishedAt).toISOString();
       if (!archived || JSON.stringify(archived) !== JSON.stringify({ ...content, selected: row.selected })) continue;
       const ids = byVersion.get(row.synced_at) ?? [];

@@ -61,7 +61,8 @@
       ],
       "rules": {
         "site-arch/no-exposed-secret-env": ["error", "all"],
-        "site-arch/no-sensitive-runtime-path": "error"
+        "site-arch/no-sensitive-runtime-path": "error",
+        "site-arch/no-sqlite-multi-arg-max": "error"
       }
     },
     {
@@ -72,7 +73,8 @@
       "rules": {
         "site-arch/no-client-server-import": "error",
         "site-arch/no-exposed-secret-env": ["error", "client"],
-        "site-arch/no-dark-mode-class": "error"
+        "site-arch/no-dark-mode-class": "error",
+        "site-arch/no-unconditional-smooth-scroll": "error"
       }
     }
   ],

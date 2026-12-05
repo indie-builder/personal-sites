@@ -31,6 +31,8 @@ test("site-arch oxlint rules reject planted boundary violations and accept valid
         "site-arch/no-exposed-secret-env": ["error", "client"],
         "site-arch/no-sensitive-runtime-path": "error",
         "site-arch/no-dark-mode-class": "error",
+        "site-arch/no-sqlite-multi-arg-max": "error",
+        "site-arch/no-unconditional-smooth-scroll": "error",
       },
     }));
 
@@ -44,6 +46,10 @@ test("site-arch oxlint rules reject planted boundary violations and accept valid
       ["public-path.ts", 'export const p = "data/curation.sqlite";', true, null],
       ["dark-class.tsx", 'export const cls = "bg-white dark:bg-black";', false, /no-dark-mode-class/],
       ["light-class.tsx", 'export const cls = "bg-background text-foreground";', true, null],
+      ["sqlite-multi-max.ts", 'export const sql = "SELECT MAX(MAX(collected_at), MAX(published_at)) FROM curation_items";', false, /no-sqlite-multi-arg-max/],
+      ["sqlite-safe-max.ts", 'export const sql = "SELECT MAX(collected_at) AS c, MAX(published_at) AS p FROM curation_items";', true, null],
+      ["hardcoded-smooth.tsx", 'export const go = () => window.scrollTo({ top: 0, behavior: "smooth" });', false, /no-unconditional-smooth-scroll/],
+      ["reduced-motion-scroll.tsx", 'export const go = (reduced: boolean) => window.scrollTo({ top: 0, behavior: reduced ? "instant" : "smooth" });', true, null],
     ];
 
     for (const [name, source, valid, pattern] of cases) {
@@ -118,6 +124,16 @@ test("web stylesheets stay light-only with no dark color-scheme overrides", () =
     for (const file of walkFiles(dir, (f) => f.endsWith(".css"))) {
       const content = readFileSync(file, "utf8");
       assert.doesNotMatch(content, /prefers-color-scheme\s*:\s*dark/u, `${path.relative(root, file)} must not add dark color-scheme overrides`);
+    }
+  }
+});
+
+test("web tests that stub globals always restore them with unstubAllGlobals", () => {
+  const dir = path.join(root, "apps/web/tests");
+  for (const file of walkFiles(dir, (f) => /\.test\.tsx?$/.test(f))) {
+    const content = readFileSync(file, "utf8");
+    if (content.includes("vi.stubGlobal(")) {
+      assert.match(content, /vi\.unstubAllGlobals\(/u, `${path.relative(root, file)} calls vi.stubGlobal without vi.unstubAllGlobals cleanup`);
     }
   }
 });

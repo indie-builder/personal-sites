@@ -43,7 +43,7 @@ bun run dev:domain
 
 打开 https://personal-site.localhost。不使用本地域名时，改用 `bun run dev` 启动端口服务。
 
-构建、测试和浏览器 e2e 命令见[工作区说明](docs/monorepo.md)，数据操作与健康检查见[数据同步总览](docs/data-sync.md)。
+构建、测试和浏览器 e2e 命令见 `package.json` 与 [AGENTS.md](AGENTS.md)，数据操作与健康检查见[数据同步总览](docs/data-sync.md)。
 
 ## 原生客户端
 
@@ -61,15 +61,10 @@ TanStack Start（Vite + Nitro）配 React、Tailwind CSS 与 Motion，部署在 
 
 ## 文档
 
-- [PRODUCT.md](PRODUCT.md) 说明产品定位与功能边界。
-- [GLOSSARY.md](GLOSSARY.md) 定义公开内容、收录与问答的领域术语。
-- [DESIGN.md](DESIGN.md) 规定视觉与交互规则。
-- [前端架构](docs/frontend-architecture.md) 说明页面和数据读取职责。
-- [工作区说明](docs/monorepo.md) 覆盖目录、功能到代码路径、缓存与 Vercel。
+- [AGENTS.md](AGENTS.md) 约定协作与工程规范。
 - [数据同步总览](docs/data-sync.md) 汇总维护同步命令与调度。
 - [技术栈维护](docs/tech-stack-maintenance.md) 记录维护流程与遗留审计项。
 - [敏感数据说明](docs/sensitive-data.md) 划分私有输入与公开投影的边界。
-- [AGENTS.md](AGENTS.md) 约定协作与工程规范。
 
 ## 参与贡献
 

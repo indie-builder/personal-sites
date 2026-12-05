@@ -43,7 +43,7 @@ bun run dev:domain
 
 Open https://personal-site.localhost. Use `bun run dev` instead for a local-port server.
 
-Build, test, and browser e2e commands are in [workspace notes](docs/monorepo.md). Data operations and health checks are in [data sync](docs/data-sync.md).
+Build, test, and browser e2e commands are defined in `package.json` and [AGENTS.md](AGENTS.md). Data operations and health checks are in [data sync](docs/data-sync.md).
 
 ## Native clients
 
@@ -61,15 +61,10 @@ TanStack Start on Vite with Nitro, React, Tailwind CSS, and Motion on Vercel; pu
 
 ## Documentation
 
-- [PRODUCT.md](PRODUCT.md) covers product positioning and feature boundaries.
-- [GLOSSARY.md](GLOSSARY.md) defines the domain terms for public content, curation, and Ask.
-- [DESIGN.md](DESIGN.md) sets the visual and interaction rules.
-- [Frontend architecture](docs/frontend-architecture.md) explains page and data-reading responsibilities.
-- [Workspace notes](docs/monorepo.md) cover the layout, the feature-to-code map, caching, and Vercel.
+- [AGENTS.md](AGENTS.md) sets the collaboration and engineering conventions.
 - [Data sync](docs/data-sync.md) summarizes maintainer sync commands and schedules.
 - [Tech-stack maintenance](docs/tech-stack-maintenance.md) records the maintenance SOP and open audit items.
 - [Sensitive data](docs/sensitive-data.md) draws the boundary between private inputs and public projections.
-- [AGENTS.md](AGENTS.md) sets the collaboration and engineering conventions.
 
 ## Contributing
 

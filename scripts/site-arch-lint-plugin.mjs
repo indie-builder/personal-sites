@@ -2,6 +2,7 @@ const SERVER_IMPORT_RE = /(?:^|\/)(?:[^/]+\.server(?:\.[cm]?[jt]sx?)?|public-dat
 const EXPOSED_SECRET_RE = /\bVITE_[A-Z0-9_]*(?:SECRET|SERVICE_ROLE|PRIVATE|TOKEN|API_KEY|PASSWORD)[A-Z0-9_]*\b/u;
 const SENSITIVE_PATH_RE = /(?:^|\/)(?:data|knowledge)\/sensitive(?:\/|$)|tools\/smaug\/(?:\.state|smaug\.config\.json)/u;
 const DARK_CLASS_RE = /(?:^|\s)dark:[^\s"'`]+/u;
+const SQLITE_MULTI_AGG_RE = /\b(?:MAX\(\s*MAX\(|MIN\(\s*MIN\()/iu;
 
 function stringValue(node) {
   if (!node) return null;
@@ -99,6 +100,43 @@ export default {
           }
         };
         return { Literal: check, TemplateLiteral: check };
+      },
+    },
+    "no-sqlite-multi-arg-max": {
+      meta: {
+        type: "problem",
+        schema: [],
+        messages: {
+          multiMax: "SQLite scalar MAX(MAX(...), ...) / MIN(MIN(...), ...) returns NULL if any argument is NULL; use COALESCE or compare non-null values in JS.",
+        },
+      },
+      create(context) {
+        const check = (node) => {
+          const value = stringValue(node);
+          if (value && SQLITE_MULTI_AGG_RE.test(value)) {
+            context.report({ node, messageId: "multiMax" });
+          }
+        };
+        return { Literal: check, TemplateLiteral: check };
+      },
+    },
+    "no-unconditional-smooth-scroll": {
+      meta: {
+        type: "problem",
+        schema: [],
+        messages: {
+          smoothScroll: "Do not hardcode behavior: 'smooth'; branch on prefers-reduced-motion (use 'instant' when reduced motion is preferred).",
+        },
+      },
+      create(context) {
+        return {
+          Property(node) {
+            const keyName = node.key?.type === "Identifier" ? node.key.name : node.key?.value;
+            if (keyName === "behavior" && stringValue(node.value) === "smooth") {
+              context.report({ node, messageId: "smoothScroll" });
+            }
+          },
+        };
       },
     },
   },

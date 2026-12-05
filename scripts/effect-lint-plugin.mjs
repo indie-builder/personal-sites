@@ -17,6 +17,7 @@ export default {
           missingCli: "This CLI must import runCli from @site/effect/cli, or runCliScript from ./lib/run-cli.mjs.",
           retry: "Use explicit retry options with a bounded times value, schedule and while predicate.",
           expectedFailure: "Use Effect.fail or attempt for expected failures; throwing inside Effect.gen/sync produces a defect.",
+          syncDecodeInGen: "Use yield* Schema.decodeUnknownEffect(...) or wrap inside attempt(...) instead of Schema.decodeUnknownSync inside Effect.gen.",
         },
       },
       create(context) {
@@ -68,6 +69,16 @@ export default {
             }
             if (node.callee.type === "MemberExpression" && node.callee.object.name === "process"
               && memberName(node.callee) === "exit") context.report({ node, messageId: "exit" });
+            if (node.callee.type === "MemberExpression" && memberName(node.callee) === "decodeUnknownSync") {
+              let parent = node.parent;
+              while (parent && !["FunctionExpression", "ArrowFunctionExpression", "FunctionDeclaration"].includes(parent.type)) {
+                parent = parent.parent;
+              }
+              const call = parent?.parent;
+              if (call?.type === "CallExpression" && effectMethod(call.callee) === "gen") {
+                context.report({ node, messageId: "syncDecodeInGen" });
+              }
+            }
           },
           ThrowStatement(node) {
             let parent = node.parent;
