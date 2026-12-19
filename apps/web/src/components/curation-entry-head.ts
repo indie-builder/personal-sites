@@ -4,7 +4,10 @@ import type { fetchCurationEntry } from "@/functions/content";
 
 export type CurationEntryContext = "curation" | "design" | "prompts";
 
-export type CurationEntryData = NonNullable<Awaited<ReturnType<typeof fetchCurationEntry>>>;
+type RawCurationEntryData = NonNullable<Awaited<ReturnType<typeof fetchCurationEntry>>>;
+export type CurationEntryData = Omit<RawCurationEntryData, "related"> & {
+  related?: RawCurationEntryData["related"];
+};
 
 /** 板块归属：详情返回链接、页面标题共用同一份解析。 */
 const SECTION_BY_CONTEXT: Record<

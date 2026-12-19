@@ -210,3 +210,18 @@
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
+
+.utilityDivider {
+  width: 1px;
+  height: 0.72rem;
+  align-self: center;
+  background: var(--line);
+}
+
+.utilityButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}

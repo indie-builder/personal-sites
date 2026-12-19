@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const COLLAPSED_KEY = "personal-site:profile-collapsed";
 const READING_SELECTOR = ".curation-home__feed, .curation-detail__article";
@@ -69,6 +69,7 @@ export function ProfileReadingMode() {
       if (next) window.sessionStorage.setItem(COLLAPSED_KEY, "1");
       else window.sessionStorage.removeItem(COLLAPSED_KEY);
     } catch { /* 只影响下次进页面的默认状态。 */ }
+    if (!next) restoreFocus.current = true;
     // 列宽变化后把内容按旧位置平滑归位，避免整列文字瞬间跳格。
     if (!before) return;
     window.requestAnimationFrame(() => {
@@ -81,7 +82,6 @@ export function ProfileReadingMode() {
         { duration: 320, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
       );
     });
-    if (!next) restoreFocus.current = true;
   }, [collapsed]);
 
   // 展开后把焦点还给把手本身，键盘用户不会丢位置。
@@ -90,6 +90,13 @@ export function ProfileReadingMode() {
     restoreFocus.current = false;
     button.current?.focus({ preventScroll: true });
   }, [collapsed]);
+
+  // 键盘快捷键 f 触发沉浸阅读切换。
+  useEffect(() => {
+    const onToggle = () => toggle();
+    window.addEventListener("personal-site:toggle-reading-mode", onToggle);
+    return () => window.removeEventListener("personal-site:toggle-reading-mode", onToggle);
+  }, [toggle]);
 
   return (
     <>
@@ -100,6 +107,7 @@ export function ProfileReadingMode() {
         className="profile-reading-toggle"
         data-near={near ? "true" : undefined}
         onClick={toggle}
+        ref={button}
         type="button"
       >
         {/* 接缝夹点：竖线标出可推走的那条缝，三角指向左栏将要去的一侧。 */}

@@ -3,6 +3,7 @@ import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { Effect } from "effect";
 
 import { getAiNewsItem, getAiNewsPage } from "@/lib/ai-news";
+import { MONTH_PARAM_PATTERN } from "@/lib/archive-atlas-types";
 import {
   findCurationItem,
   getCurationNeighbors,
@@ -17,6 +18,7 @@ import type { CurationListItem } from "@/lib/curation-types";
 import { getOpenSourceEntry, getOpenSourceListEntries } from "@/lib/open-source";
 import { AI_NEWS_MAX_OFFSET, CURATION_MAX_OFFSET, NEGATIVE_CACHE_CONTROL, SAFE_ID_PATTERN } from "@/lib/page-cache";
 import { PUBLIC_FEED_CACHE_CONTROL, STATIC_FEED_CACHE_CONTROL } from "@/lib/paginated-route";
+import { findRelatedClippingsForCuration, findRelatedClippingsForOpenSource } from "@/lib/related-clippings.server";
 
 // 页面数据的全部服务端读取集中在这组 server functions：loader 在浏览器端也会执行，
 // 这里是 SQLite/Supabase 读取与客户端 bundle 之间唯一的合法边界。
@@ -75,10 +77,19 @@ function validatePageInput(input: unknown, maxLimit: number, maxOffset: number) 
   };
 }
 
+function parseOptionalMonth(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== "string" || !MONTH_PARAM_PATTERN.test(value)) {
+    throw new Error("月份参数无效。");
+  }
+  return value;
+}
+
 function validateTaggedCurationPageInput(input: unknown) {
   const record = asRecord(input ?? {});
   return {
     limit: record.limit === undefined ? undefined : parseBoundedInt(record.limit, 1, CURATION_MAX_LIMIT),
+    month: parseOptionalMonth(record.month),
     offset: record.offset === undefined ? undefined : parseBoundedInt(record.offset, 0, CURATION_MAX_OFFSET),
     tag: parseOptionalTag(record.tag),
   };
@@ -146,7 +157,7 @@ export const fetchCurationFeed = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await runServerRead(
       Effect.all({
-        page: getCurationPage(data.offset ?? 0, data.limit ?? CURATION_MAX_LIMIT, data.tag ?? null),
+        page: getCurationPage(data.offset ?? 0, data.limit ?? CURATION_MAX_LIMIT, data.tag ?? null, data.month ?? null),
         tags: getCurationTags(),
       }),
       "每日关注",
@@ -196,20 +207,28 @@ export const fetchOpenSourceEntries = createServerFn({ method: "GET" })
     return entries;
   });
 
-/** 开源关注单条详情（含解析文档）。 */
+/** 开源关注单条详情（含解析文档与延伸剪报）。 */
 export const fetchOpenSourceEntry = createServerFn({ method: "GET" })
   .validator((input: unknown) => ({ slug: parseSafeId(asRecord(input).slug) }))
   .handler(async ({ data }) => {
-    const entry = await runServerRead(getOpenSourceEntry(data.slug), "开源关注详情");
-    if (entry) setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
-    else setMissingResponseCacheControl();
-    return entry;
+    const { entry, related } = await runServerRead(
+      Effect.all({
+        entry: getOpenSourceEntry(data.slug),
+        related: findRelatedClippingsForOpenSource(data.slug).pipe(Effect.catch(() => Effect.succeed([]))),
+      }),
+      "开源关注详情",
+    );
+    if (entry) {
+      setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
+      return { ...entry, related };
+    }
+    setMissingResponseCacheControl();
+    return null;
   });
 
 /** 剪报详情（curation、design 与 prompts 板块共用；design 只放行 include 状态条目，
  *  prompts 只放行带「提示词」标签的条目）。
- *  条目与相邻剪报互不依赖，按 Vercel async-parallel 规则并行取回；非存在/被排除
- *  条目最多浪费一次相邻查询（有索引），换取详情视图少一串行往返。 */
+ *  条目、相邻剪报与延伸剪报互不依赖，并行取回。 */
 export const fetchCurationEntry = createServerFn({ method: "GET" })
   .validator((input: unknown) => {
     const record = asRecord(input);
@@ -219,8 +238,12 @@ export const fetchCurationEntry = createServerFn({ method: "GET" })
     };
   })
   .handler(async ({ data }) => {
-    const { item, neighbors } = await runServerRead(
-      Effect.all({ item: findCurationItem(data.id), neighbors: getCurationNeighbors(data.id, data.context) }),
+    const { item, neighbors, related } = await runServerRead(
+      Effect.all({
+        item: findCurationItem(data.id),
+        neighbors: getCurationNeighbors(data.id, data.context),
+        related: findRelatedClippingsForCuration(data.id).pipe(Effect.catch(() => Effect.succeed([]))),
+      }),
       "策展详情",
     );
     if (!item || (data.context === "design" && item.design?.status !== "include")) {
@@ -232,5 +255,5 @@ export const fetchCurationEntry = createServerFn({ method: "GET" })
       return null;
     }
     setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
-    return { item, neighbors };
+    return { item, neighbors, related };
   });

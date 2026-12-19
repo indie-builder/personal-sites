@@ -2,12 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 
+import { AskJumpHighlight } from "@/components/ask-jump-highlight";
 import { SectionMotionLifecycle } from "@/components/section-motion-lifecycle";
 import { ContentSectionNavigation, type SiteSection } from "@/components/site-section-navigation";
 import { ProfileReadingMode } from "@/components/profile-reading-mode";
 import { SiteProfile } from "@/components/site-profile";
 import { StreamSkeletonLines } from "@/components/stream-skeleton";
 import styles from "@/components/open-source.module.css";
+import uxStyles from "@/components/reading-ux.module.css";
 
 /** 列表页流式骨架：与列表加载更多的骨架共用同一套样式。 */
 export function FeedSkeleton({ label }: { label?: string }) {
@@ -42,6 +44,7 @@ export function DetailPage({ children, mainClassName = "curation-home curation-d
     <main className={mainClassName} id="site-main" tabIndex={-1}>
       <SiteProfile />
       <ProfileReadingMode />
+      <AskJumpHighlight />
       {children}
     </main>
   );
@@ -50,19 +53,21 @@ export function DetailPage({ children, mainClassName = "curation-home curation-d
 /** 详情页返回链接的合法目标：各板块列表页与首页。 */
 export type SiteBackHref = "/" | "/ai-news" | "/curation" | "/prompts" | "/design" | "/douyin" | "/open-source";
 
-/** 详情页顶部的返回导航（真实返回链接）。 */
-export function DetailTopbar({ backClassName, backHref, backLabel, className = "curation-detail__back" }: {
+/** 详情页顶部的返回导航（真实返回链接）与可选操作槽。 */
+export function DetailTopbar({ actions, backClassName, backHref, backLabel, className = "curation-detail__back" }: {
+  actions?: ReactNode;
   backClassName?: string;
   backHref: SiteBackHref;
   backLabel: string;
   className?: string;
 }) {
   return (
-    <nav aria-label="返回" className={className}>
+    <nav aria-label="返回" className={actions ? `${className} ${uxStyles.topbarRow}` : className}>
       <Link className={backClassName} to={backHref}>
         <ArrowLeft aria-hidden="true" />
         {backLabel}
       </Link>
+      {actions ? <div className={uxStyles.topbarActions}>{actions}</div> : null}
     </nav>
   );
 }

@@ -7,11 +7,30 @@ import { AskMessageItem, MotionMessageScrollerItem } from "@/components/ask-mess
 import { STREAM_EASE } from "@/components/motion-tokens";
 import { useAskConversation } from "@/components/use-ask-conversation";
 import { useMediaQuery } from "@/components/use-media-query";
-import { ArrowDown, ArrowUp, Code2, CornerDownRight, Lightbulb, Square, UserRound } from "lucide-react";
+import { ArrowDown, ArrowUp, Code2, CornerDownRight, Lightbulb, Square, UserRound, X } from "lucide-react";
 import { m } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 
+import type { AskLaunchPayload } from "./ask-bridge";
+import uxStyles from "./reading-ux.module.css";
 import styles from "./ask-chat.module.css";
+
+const MAX_ASK_QUESTION_LENGTH = 1_000;
+
+function composeQuestionWithContext(rawQuestion: string, context: { label: string; snippet?: string } | null): string {
+  const trimmed = rawQuestion.trim();
+  if (!context || !trimmed) return trimmed;
+  const header = `关于「${context.label.slice(0, 80)}」`;
+  const suffix = `\n\n问题：${trimmed}`;
+  const available = MAX_ASK_QUESTION_LENGTH - header.length - suffix.length;
+  if (available <= 16 || !context.snippet?.trim()) {
+    return `${header}${suffix}`.slice(0, MAX_ASK_QUESTION_LENGTH);
+  }
+  const prefix = "\n参考：";
+  const maxSnippet = available - prefix.length;
+  const snippet = maxSnippet > 8 ? `${prefix}${context.snippet.trim().replace(/\s+/g, " ").slice(0, maxSnippet)}` : "";
+  return `${header}${snippet}${suffix}`.slice(0, MAX_ASK_QUESTION_LENGTH);
+}
 
 const EMPTY_ENTER_DURATION = 0.32;
 
@@ -35,16 +54,51 @@ function AssistantWelcome() {
   );
 }
 
-export function AskChat() {
+export function AskChat({ launch, onConsumeLaunch }: {
+  launch?: { id: number; payload: AskLaunchPayload } | null;
+  onConsumeLaunch?: (id: number) => void;
+} = {}) {
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const shouldFollowLatest = useRef(true);
   const isProgrammaticScroll = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const consumedLaunchId = useRef<number | null>(null);
+  const [activeContext, setActiveContext] = useState<{ label: string; snippet?: string } | null>(null);
   const handleStarted = useCallback(() => { shouldFollowLatest.current = true; }, []);
   const {
     isStreaming, messages, question, setQuestion, stop, submit, submitQuestion,
   } = useAskConversation(handleStarted);
+
+  useEffect(() => {
+    if (!launch || consumedLaunchId.current === launch.id) return;
+    consumedLaunchId.current = launch.id;
+    const { autoSubmit, contextLabel, contextSnippet, question: launchQuestion } = launch.payload;
+    const nextContext = contextLabel ? { label: contextLabel, snippet: contextSnippet } : null;
+    if (nextContext) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 消费一次性打开载荷，同步上下文条
+      setActiveContext(nextContext);
+    }
+    const trimmed = launchQuestion?.trim() ?? "";
+    if (autoSubmit && trimmed) {
+      void submitQuestion(composeQuestionWithContext(trimmed, nextContext));
+      setActiveContext(null);
+    } else if (trimmed) {
+      setQuestion(trimmed);
+      window.requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
+    } else {
+      window.requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
+    }
+    onConsumeLaunch?.(launch.id);
+  }, [launch, onConsumeLaunch, setQuestion, submitQuestion]);
+
+  const submitCurrent = useCallback(() => {
+    const trimmed = question.trim();
+    if (!trimmed) return;
+    const composed = composeQuestionWithContext(trimmed, activeContext);
+    void submitQuestion(composed);
+    if (activeContext) setActiveContext(null);
+  }, [activeContext, question, submitQuestion]);
 
   const handleContinue = useCallback((nextQuestion: string) => {
     void submitQuestion(nextQuestion, { preserveDraft: true });
@@ -128,7 +182,7 @@ export function AskChat() {
     onKeyDown: (event) => {
       if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
         event.preventDefault();
-        void submit();
+        submitCurrent();
       }
     },
     placeholder: "想问些什么…",
@@ -256,9 +310,22 @@ export function AskChat() {
         className={styles.form}
         onSubmit={(event) => {
           event.preventDefault();
-          void submit();
+          submitCurrent();
         }}
       >
+        {activeContext ? (
+          <div className={uxStyles.askContextBar} role="status">
+            <span className={uxStyles.askContextLabel}>关于：{activeContext.label}</span>
+            <button
+              aria-label="移除引用上下文"
+              className={uxStyles.askContextClear}
+              onClick={() => setActiveContext(null)}
+              type="button"
+            >
+              <X aria-hidden="true" size={14} />
+            </button>
+          </div>
+        ) : null}
         <div className={styles.drawerComposer} data-ask-composer>
           <textarea {...inputProps} className={styles.drawerInput} />
           <div className={styles.drawerActions}>
