@@ -21,6 +21,12 @@
       <rich-text class="body" nodes="{{nodes}}" user-select="true" />
     </view>
     <text wx:elif="{{citation}}" class="body muted citation-empty">该引用没有返回可阅读的正文。</text>
+    <view wx:if="{{translation || quoteTranslation}}" class="reading-section translation">
+      <text class="section-title">中文译文</text>
+      <text class="meta translation-note">机器翻译，保留原文供核对。</text>
+      <text wx:if="{{translation}}" class="body selectable-copy" user-select="true">{{translation}}</text>
+      <text wx:if="{{quoteTranslation}}" class="body selectable-copy quote-translation" user-select="true">{{quoteTranslation}}</text>
+    </view>
     <view wx:if="{{reason}}" class="reading-section recommendation">
       <text class="section-title">推荐理由</text>
       <text class="body selectable-copy" user-select="true">{{reason}}</text>
@@ -57,7 +63,8 @@
     </view>
     <text wx:if="{{tagsText}}" class="tags meta" user-select="true">{{tagsText}}</text>
     <view class="source-actions divider">
-      <button hover-class="motion-press" hover-start-time="0" hover-stay-time="60" wx:if="{{sourceUrl}}" class="primary" bindtap="copySource">复制原文链接</button>
+      <button hover-class="motion-press" hover-start-time="0" hover-stay-time="60" wx:if="{{isPrompt && text}}" class="primary" bindtap="copyPrompt">复制提示词</button>
+      <button hover-class="motion-press" hover-start-time="0" hover-stay-time="60" wx:if="{{sourceUrl}}" class="{{isPrompt && text ? 'button' : 'primary'}}" bindtap="copySource">复制原文链接</button>
       <button hover-class="motion-press" hover-start-time="0" hover-stay-time="60" wx:if="{{websiteUrl}}" class="button" bindtap="copyWebsite">复制完整网页版链接</button>
       <button hover-class="motion-press" hover-start-time="0" hover-stay-time="60" class="button" bindtap="copyMarkdown">复制正文 Markdown</button>
     </view>
