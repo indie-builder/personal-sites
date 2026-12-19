@@ -1,36 +1,30 @@
-import { copyFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, renameSync, statSync, utimesSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Only approved public snapshots enter the Web deployment. Never copy the data directory recursively.
 //
-// 三份产物，各有用途：
-// - data/                         —— dev / vitest / 本地 node 预览按 cwd 读取；
-// - assets/bundle/*.generated.mjs —— nitro 服务端 bundle 的内联字节模块（Vercel
-//   函数没有 cwd 数据，运行时从该模块取字节开库）；.mjs 本体 gitignore，只提交 .d.mts 类型。
+// 产物写入 apps/web/data/：dev / vitest / 本地预览直接按路径只读开库；生产构建由
+// Nitro hooks.compiled 将同名原始二进制快照与 OG 字体复制到 serverDir/data/，
+// 避免把数十 MB SQLite 编进 base64 JS 模块拖慢冷启动与内存占用。
 const dataDir = new URL("../data/", import.meta.url);
-const bundleMjs = new URL("../assets/bundle/bundled-data.generated.mjs", import.meta.url);
-const bundleDmts = new URL("../assets/bundle/bundled-data.generated.d.mts", import.meta.url);
 mkdirSync(dataDir, { recursive: true });
-mkdirSync(new URL("../assets/bundle/", import.meta.url), { recursive: true });
 
-const entries = [
-  { name: "curation.sqlite", exportName: "curationDatabaseB64" },
-  { name: "ai-news.sqlite", exportName: "aiNewsArchiveB64" },
-];
-for (const { name } of entries) {
-  const source = new URL(`../../../data/${name}`, import.meta.url);
-  const target = new URL(name, dataDir);
-  const temporary = `${fileURLToPath(target)}.${process.pid}.tmp`;
-  copyFileSync(source, temporary);
-  renameSync(temporary, target);
+for (const name of ["curation.sqlite", "ai-news.sqlite"]) {
+  const sourcePath = fileURLToPath(new URL(`../../../data/${name}`, import.meta.url));
+  const targetPath = fileURLToPath(new URL(name, dataDir));
+  const sourceStat = statSync(sourcePath);
+
+  let upToDate = false;
+  try {
+    const targetStat = statSync(targetPath);
+    upToDate = targetStat.size === sourceStat.size && Math.abs(targetStat.mtimeMs - sourceStat.mtimeMs) < 1;
+  } catch {
+    upToDate = false;
+  }
+  if (upToDate) continue;
+
+  const temporary = `${targetPath}.${process.pid}.tmp`;
+  copyFileSync(sourcePath, temporary);
+  utimesSync(temporary, sourceStat.atime, sourceStat.mtime);
+  renameSync(temporary, targetPath);
 }
-
-const toB64 = (url) => readFileSync(url).toString("base64");
-const lines = [
-  ...entries.map(({ name, exportName }) =>
-    `export const ${exportName} = ${JSON.stringify(toB64(new URL(`../data/${name}`, import.meta.url)))};`),
-  `export const ogFontB64 = ${JSON.stringify(toB64(new URL("../assets/fonts/noto-sans-sc-og.ttf", import.meta.url)))};`,
-];
-writeFileSync(bundleDmts,
-  "export declare const curationDatabaseB64: string;\nexport declare const aiNewsArchiveB64: string;\nexport declare const ogFontB64: string;\n");
-writeFileSync(bundleMjs, `// 由 scripts/prepare-data.mjs 生成，勿手改。\n${lines.join("\n")}\n`);

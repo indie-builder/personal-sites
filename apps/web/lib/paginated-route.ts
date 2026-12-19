@@ -1,20 +1,33 @@
 import { Effect, Result, Schema } from "effect";
 
 import { NEGATIVE_CACHE_CONTROL } from "@/lib/page-cache";
+import {
+  buildCachedHttpResponse,
+  createCachedPayload,
+  HttpResponseCache,
+  isHttpCacheDisabled,
+} from "@/server/http-cache";
 
 /** 公开信息流响应共用的 CDN 缓存头（列表与详情 JSON、RSS 一致）。 */
 export const PUBLIC_FEED_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=600";
 
 const CANONICAL_UINT_PATTERN = /^(?:0|[1-9]\d*)$/u;
+const DEFAULT_ROUTE_CACHE_ENTRIES = 128;
 
-type PaginatedFeedConfig = {
+type PaginatedFeedConfig<Extra = undefined> = {
   /** 除 offset/limit 外允许出现的查询参数名；未声明或重复的参数一律拒绝。 */
   allowedParams?: readonly string[];
+  /** 进程内响应缓存 TTL（毫秒）；默认随部署不可变（Infinity），动态流可设短 TTL（如 45_000）。 */
+  cacheTtlMs?: number;
+  /** 进程内响应缓存最大条目数。 */
+  maxCacheEntries?: number;
   /** 每页固定档位（与客户端 PAGE_SIZE 一致）。 */
   pageStep: number;
   maxOffset?: number;
-  /** 读取一页数据的实现，签名 (offset, limit)。 */
-  readPage: (offset: number, limit: number) => Effect.Effect<unknown, Error>;
+  /** 可选额外查询参数校验：返回规范化键与值，或直接返回错误响应（如 400）。 */
+  parseExtra?: (url: URL) => { key: string; value: Extra } | Response;
+  /** 读取一页数据的实现，签名 (offset, limit) 或 (offset, limit, extra)。 */
+  readPage: (offset: number, limit: number, extra: Extra) => Effect.Effect<unknown, Error>;
   /** 日志与 500 文案使用的板块名。 */
   label: string;
 };
@@ -30,14 +43,18 @@ function badPaginationResponse() {
  * 信息流分页接口的公共骨架：只放行声明的查询参数、拒绝重复键、要求规范十进制整数且
  * offset 必须对齐步长、limit（如传入）必须等于步长，避免随机分页参数或未知 query 绕过
  * CDN 打穿数据源；400 响应带短负向缓存，错误体统一为站内 { error } JSON。
+ * Schema 与进程内响应缓存（预序列化 UTF-8 + 懒压缩 + ETag/304）在创建路由时构造一次并复用。
  */
-export function createPaginatedFeedRoute({
+export function createPaginatedFeedRoute<Extra = undefined>({
   allowedParams = [],
+  cacheTtlMs = Number.POSITIVE_INFINITY,
+  maxCacheEntries = DEFAULT_ROUTE_CACHE_ENTRIES,
   pageStep,
   maxOffset = 10_000,
+  parseExtra,
   readPage,
   label,
-}: PaginatedFeedConfig) {
+}: PaginatedFeedConfig<Extra>) {
   const allowedKeys = new Set(["limit", "offset", ...allowedParams]);
   const uintFromString = Schema.String.check(Schema.isPattern(CANONICAL_UINT_PATTERN)).pipe(
     Schema.decodeTo(Schema.NumberFromString),
@@ -54,10 +71,20 @@ export function createPaginatedFeedRoute({
       .check(Schema.isLessThanOrEqualTo(maxOffset))
       .pipe(Schema.withDecodingDefaultType(Effect.sync(() => 0))),
   });
+  const responseCache = new HttpResponseCache(maxCacheEntries);
 
   return async function GET(request: Request) {
     const url = URL.parse(request.url);
     if (!url) return badPaginationResponse();
+
+    let extraKey = "";
+    let extraValue = undefined as Extra;
+    if (parseExtra) {
+      const parsedExtra = parseExtra(url);
+      if (parsedExtra instanceof Response) return parsedExtra;
+      extraKey = parsedExtra.key;
+      extraValue = parsedExtra.value;
+    }
 
     const params: Record<string, string> = {};
     const seen = new Set<string>();
@@ -72,11 +99,33 @@ export function createPaginatedFeedRoute({
       return badPaginationResponse();
     }
 
+    const offset = query.success.offset;
+    const cacheKey = extraKey ? `${offset}:${extraKey}` : String(offset);
+    const bypassCache = isHttpCacheDisabled();
+
     try {
-      return Response.json(
-        await Effect.runPromise(readPage(query.success.offset, pageStep), { signal: request.signal }),
-        { headers: { "Cache-Control": PUBLIC_FEED_CACHE_CONTROL } },
+      const payload = await responseCache.getOrFill(
+        cacheKey,
+        cacheTtlMs,
+        async () => {
+          const effect = parseExtra
+            ? readPage(offset, pageStep, extraValue)
+            : (readPage as (o: number, l: number) => Effect.Effect<unknown, Error>)(offset, pageStep);
+          const data = await Effect.runPromise(
+            effect,
+            bypassCache ? { signal: request.signal } : undefined,
+          );
+          return createCachedPayload(JSON.stringify(data), {
+            headers: {
+              "Cache-Control": PUBLIC_FEED_CACHE_CONTROL,
+              "Content-Type": "application/json",
+            },
+          });
+        },
+        { bypassCache },
       );
+      if (!payload) return Response.json({ error: `暂时无法加载更多${label}。` }, { status: 500 });
+      return buildCachedHttpResponse(request, payload);
     } catch (error) {
       console.error(`读取${label}分页失败`, error);
       return Response.json({ error: `暂时无法加载更多${label}。` }, { status: 500 });

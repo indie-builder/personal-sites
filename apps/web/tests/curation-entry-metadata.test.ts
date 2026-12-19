@@ -35,7 +35,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 
-import { buildCurationEntryHead, type CurationEntryData } from "@/components/curation-entry";
+import { buildCurationEntryHead, type CurationEntryData } from "@/components/curation-entry-head";
 import type { CurationItem } from "@/lib/curation-types";
 import { SITE_URL } from "@/lib/site";
 import { fetchCurationEntry } from "@/src/functions/content";

@@ -1,7 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { PromptEntryLoading } from "@/components/curation-entry-loading";
-import { buildCurationEntryHead, CurationEntryView } from "@/components/curation-entry";
+import { CurationEntryView } from "@/components/curation-entry";
+import { buildCurationEntryHead } from "@/components/curation-entry-head";
 import { isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchCurationEntry } from "@/src/functions/content";
 

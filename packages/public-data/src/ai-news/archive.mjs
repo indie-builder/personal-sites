@@ -6,6 +6,64 @@ import { aiNewsItemContentSchema } from "./content.ts";
 
 export const ARCHIVE_PATH = "data/ai-news.sqlite";
 const DAY_MS = 86400000;
+const decodeAiNewsContent = Schema.decodeUnknownSync(aiNewsItemContentSchema);
+const decodeAiNewsContentEffect = Schema.decodeUnknownEffect(aiNewsItemContentSchema);
+
+const statementCache = new WeakMap();
+const searchCorpusCache = new WeakMap();
+
+function getStatements(db) {
+  let cached = statementCache.get(db);
+  if (!cached) {
+    cached = {};
+    statementCache.set(db, cached);
+  }
+  return cached;
+}
+
+function getStatement(db, key, sql) {
+  const cached = getStatements(db);
+  let statement = cached[key];
+  if (!statement) {
+    statement = db.prepare(sql);
+    cached[key] = statement;
+  }
+  return statement;
+}
+
+function countOccurrencesLower(text, needle, start = 0) {
+  let count = 0;
+  let index = text.indexOf(needle, start);
+  while (index !== -1) {
+    count += 1;
+    index = text.indexOf(needle, index + needle.length);
+  }
+  return count;
+}
+
+function getReadonlySearchCorpus(db) {
+  let corpus = searchCorpusCache.get(db);
+  if (corpus) return corpus;
+  const rows = db.prepare("SELECT id, content FROM items").all();
+  corpus = new Array(rows.length);
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    const item = JSON.parse(row.content);
+    corpus[i] = {
+      extraLc: `${item.reason}\n${item.category}\n${item.sourceName}`.toLowerCase(),
+      id: row.id,
+      summaryLc: item.summary.toLowerCase(),
+      titleLc: item.title.toLowerCase(),
+      ts: item.publishedAt ? Date.parse(item.publishedAt) : -Infinity,
+    };
+  }
+  searchCorpusCache.set(db, corpus);
+  return corpus;
+}
+
+function isCanonicalUtcIso(value) {
+  return value.length === 24 && value.charCodeAt(23) === 90 && value.charCodeAt(10) === 84;
+}
 
 export function archiveCutoff(now = new Date()) {
   return new Date(Math.floor((now.getTime() + 8 * 3600000) / DAY_MS) * DAY_MS - 8 * 3600000).toISOString();
@@ -20,7 +78,13 @@ export function openArchive(filename = ARCHIVE_PATH, readonly = true) {
   const db = new Database(filename, { readonly, fileMustExist: readonly });
   try {
     db.function("news_lower", { deterministic: true }, (value) => String(value).toLowerCase());
-    if (!readonly)
+    if (readonly) {
+      db.pragma("temp_store = MEMORY");
+      db.pragma("cache_size = -32000");
+      if (typeof filename === "string" && filename !== ":memory:") {
+        db.pragma("mmap_size = 67108864");
+      }
+    } else {
       db.exec(`
       CREATE TABLE IF NOT EXISTS items (
         id TEXT PRIMARY KEY, published_at TEXT, synced_at TEXT NOT NULL,
@@ -29,6 +93,7 @@ export function openArchive(filename = ARCHIVE_PATH, readonly = true) {
       CREATE INDEX IF NOT EXISTS items_date ON items(published_at DESC, id DESC);
       CREATE TABLE IF NOT EXISTS archive_meta (id INTEGER PRIMARY KEY CHECK(id = 1), value TEXT NOT NULL);
     `);
+    }
     return db;
   } catch (error) {
     db.close();
@@ -37,56 +102,127 @@ export function openArchive(filename = ARCHIVE_PATH, readonly = true) {
 }
 
 export function archiveMetadata(db) {
-  const row = db.prepare("SELECT value FROM archive_meta WHERE id = 1").get();
+  const row = getStatement(db, "meta", "SELECT value FROM archive_meta WHERE id = 1").get();
   return row ? JSON.parse(row.value) : null;
 }
 
 export function readArchivedItem(db, id) {
-  const row = db.prepare("SELECT content, selected FROM items WHERE id = ?").get(id);
+  const row = getStatement(db, "itemById", "SELECT content, selected FROM items WHERE id = ?").get(id);
   return row ? { ...JSON.parse(row.content), selected: Boolean(row.selected) } : null;
 }
 
 export function readArchivedPage(db, limit, excludedIds = [], offset = 0) {
-  return db
-    .prepare(
-      `SELECT content, selected FROM items
+  const rows =
+    excludedIds.length === 0
+      ? getStatement(
+          db,
+          "pageNoExcl",
+          "SELECT content, selected FROM items ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?",
+        ).all(limit, offset)
+      : getStatement(
+          db,
+          "pageWithExcl",
+          `SELECT content, selected FROM items
     WHERE id NOT IN (SELECT value FROM json_each(?))
     ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?`,
-    )
-    .all(JSON.stringify(excludedIds), limit, offset)
-    .map((row) => ({ ...JSON.parse(row.content), selected: Boolean(row.selected) }));
+        ).all(JSON.stringify(excludedIds), limit, offset);
+  return rows.map((row) => ({ ...JSON.parse(row.content), selected: Boolean(row.selected) }));
+}
+
+export function readArchivedSitemapRows(db, limit, excludedIds = []) {
+  const rows =
+    excludedIds.length === 0
+      ? getStatement(
+          db,
+          "sitemapNoExcl",
+          "SELECT id, published_at FROM items ORDER BY published_at DESC, id DESC LIMIT ?",
+        ).all(limit)
+      : getStatement(
+          db,
+          "sitemapWithExcl",
+          `SELECT id, published_at FROM items
+    WHERE id NOT IN (SELECT value FROM json_each(?))
+    ORDER BY published_at DESC, id DESC LIMIT ?`,
+        ).all(JSON.stringify(excludedIds), limit);
+  return rows.map((row) => ({ id: row.id, publishedAt: row.published_at }));
 }
 
 export function compareNews(left, right) {
-  const dateOrder =
-    (right.publishedAt ? Date.parse(right.publishedAt) : -Infinity) -
-    (left.publishedAt ? Date.parse(left.publishedAt) : -Infinity);
+  const leftDate = left.publishedAt;
+  const rightDate = right.publishedAt;
+  let dateOrder = 0;
+  if (leftDate !== rightDate) {
+    if (!leftDate) {
+      dateOrder = 1;
+    } else if (!rightDate) {
+      dateOrder = -1;
+    } else if (isCanonicalUtcIso(leftDate) && isCanonicalUtcIso(rightDate)) {
+      dateOrder = rightDate > leftDate ? 1 : -1;
+    } else {
+      dateOrder = Date.parse(rightDate) - Date.parse(leftDate);
+    }
+  }
   return dateOrder || (right.id > left.id ? 1 : right.id < left.id ? -1 : 0);
 }
 
 export function newsSearchScore(item, query) {
   const needle = query.trim().toLowerCase();
   if (!needle) return 0;
-  const occurrences = (text) => text.toLowerCase().split(needle).length - 1;
   return (
-    occurrences(item.title) * 8 +
-    occurrences(item.summary) * 2 +
-    occurrences([item.reason, item.category, item.sourceName].join("\n"))
+    countOccurrencesLower(item.title.toLowerCase(), needle) * 8 +
+    countOccurrencesLower(item.summary.toLowerCase(), needle) * 2 +
+    countOccurrencesLower(`${item.reason}\n${item.category}\n${item.sourceName}`.toLowerCase(), needle)
   );
 }
 
 export function searchArchivedItems(db, query, limit, excludedIds = []) {
   const needle = query.trim().toLowerCase();
-  if (!needle) return [];
-  // ponytail: literal scan supports short Chinese queries; add a CJK index if history makes this slow.
-  return db
-    .prepare(
-      `SELECT content, selected FROM items
+  if (!needle || limit <= 0) return [];
+
+  if (db.readonly) {
+    const corpus = getReadonlySearchCorpus(db);
+    const excluded = excludedIds.length > 0 ? new Set(excludedIds) : null;
+    const hits = [];
+    for (let i = 0; i < corpus.length; i += 1) {
+      const entry = corpus[i];
+      if (excluded !== null && excluded.has(entry.id)) continue;
+      const t = entry.titleLc.indexOf(needle);
+      const s = entry.summaryLc.indexOf(needle);
+      const x = entry.extraLc.indexOf(needle);
+      if (t === -1 && s === -1 && x === -1) continue;
+      let score = 0;
+      if (t !== -1) score += (1 + countOccurrencesLower(entry.titleLc, needle, t + needle.length)) * 8;
+      if (s !== -1) score += (1 + countOccurrencesLower(entry.summaryLc, needle, s + needle.length)) * 2;
+      if (x !== -1) score += 1 + countOccurrencesLower(entry.extraLc, needle, x + needle.length);
+      hits.push({ entry, score });
+    }
+    hits.sort((a, b) => {
+      const scoreDiff = b.score - a.score;
+      if (scoreDiff !== 0) return scoreDiff;
+      if (b.entry.ts !== a.entry.ts) return b.entry.ts - a.entry.ts;
+      return b.entry.id > a.entry.id ? 1 : b.entry.id < a.entry.id ? -1 : 0;
+    });
+    const byId = getStatement(db, "itemById", "SELECT content, selected FROM items WHERE id = ?");
+    const results = [];
+    const topCount = Math.min(limit, hits.length);
+    for (let i = 0; i < topCount; i += 1) {
+      const { entry, score } = hits[i];
+      const row = byId.get(entry.id);
+      if (row) results.push({ ...JSON.parse(row.content), selected: Boolean(row.selected), score });
+    }
+    return results;
+  }
+
+  // Writable connections (e.g., unit tests using :memory:) bypass the readonly in-memory index.
+  return getStatement(
+    db,
+    "searchSql",
+    `SELECT content, selected FROM items
     WHERE id NOT IN (SELECT value FROM json_each(?))
       AND instr(news_lower(json_extract(content, '$.title') || char(10) ||
         json_extract(content, '$.summary') || char(10) || json_extract(content, '$.reason') || char(10) ||
         json_extract(content, '$.category') || char(10) || json_extract(content, '$.sourceName')), ?) > 0`,
-    )
+  )
     .all(JSON.stringify(excludedIds), needle)
     .map((row) => {
       const item = JSON.parse(row.content);
@@ -122,7 +258,7 @@ export function readPublicRows(
 /** Persist only validated public fields, atomically, retaining all previously archived history. */
 export function saveArchive(db, rows, { cutoff, capturedAt }) {
   const validated = rows.map((row) => {
-    const content = Schema.decodeUnknownSync(aiNewsItemContentSchema)(row.content);
+    const content = decodeAiNewsContent(row.content);
     if (
       content.id !== row.id ||
       typeof row.selected !== "boolean" ||
@@ -156,6 +292,7 @@ export function saveArchive(db, rows, { cutoff, capturedAt }) {
     };
     db.prepare("INSERT OR REPLACE INTO archive_meta VALUES (1, ?)").run(JSON.stringify(metadata));
   })();
+  searchCorpusCache.delete(db);
   if (db.pragma("integrity_check", { simple: true }) !== "ok") throw new Error("SQLite 完整性检查失败。");
   return archiveMetadata(db);
 }
@@ -172,7 +309,7 @@ export function pruneArchivedRows(client, db, deployed, { now = new Date(), dryR
     const byVersion = new Map();
     for (const row of rows) {
       const archived = readArchivedItem(db, row.id);
-      const content = yield* Schema.decodeUnknownEffect(aiNewsItemContentSchema)(row.content);
+      const content = yield* decodeAiNewsContentEffect(row.content);
       if (content.publishedAt) content.publishedAt = new Date(content.publishedAt).toISOString();
       if (!archived || JSON.stringify(archived) !== JSON.stringify({ ...content, selected: row.selected })) continue;
       const ids = byVersion.get(row.synced_at) ?? [];

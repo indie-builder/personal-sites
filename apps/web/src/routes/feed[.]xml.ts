@@ -4,8 +4,16 @@ import { Effect } from "effect";
 import { getFeedItems } from "@/lib/discovery.server";
 import { PUBLIC_FEED_CACHE_CONTROL } from "@/lib/paginated-route";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import {
+  buildCachedHttpResponse,
+  createCachedPayload,
+  HttpResponseCache,
+  isHttpCacheDisabled,
+} from "@/server/http-cache";
 
 const NEGATIVE_CACHE_CONTROL = "public, s-maxage=60";
+const FEED_CACHE_TTL_MS = 45_000;
+const feedCache = new HttpResponseCache(1);
 
 const escapeXml = (value: string) =>
   value
@@ -26,8 +34,16 @@ export const Route = createFileRoute("/feed.xml")({
             headers: { "Cache-Control": NEGATIVE_CACHE_CONTROL },
           });
         }
-        const items = await Effect.runPromise(getFeedItems(), { signal: request.signal });
-        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        const bypassCache = isHttpCacheDisabled();
+        const payload = await feedCache.getOrFill(
+          "feed",
+          FEED_CACHE_TTL_MS,
+          async () => {
+            const items = await Effect.runPromise(
+              getFeedItems(),
+              bypassCache ? { signal: request.signal } : undefined,
+            );
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>${escapeXml(SITE_NAME)}</title>
@@ -48,12 +64,16 @@ ${items
   .join("\n")}
   </channel>
 </rss>`;
-        return new Response(xml, {
-          headers: {
-            "Cache-Control": PUBLIC_FEED_CACHE_CONTROL,
-            "Content-Type": "application/rss+xml; charset=utf-8",
+            return createCachedPayload(xml, {
+              headers: {
+                "Cache-Control": PUBLIC_FEED_CACHE_CONTROL,
+                "Content-Type": "application/rss+xml; charset=utf-8",
+              },
+            });
           },
-        });
+          { bypassCache },
+        );
+        return buildCachedHttpResponse(request, payload!);
       },
     },
   },

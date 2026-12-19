@@ -1,7 +1,7 @@
 "use client";
 
 import { subscribeToNothing, useHasMounted } from "@/components/use-mounted";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import {
@@ -66,7 +66,7 @@ export function OpeningLoader() {
   const charging = phase !== "preparing" && !reduceMotion;
 
   return (
-    <motion.div
+    <m.div
       animate={leaving ? { y: "-100%" } : { y: 0 }}
       aria-label="正在加载陈远的个人网站"
       aria-live="polite"
@@ -80,13 +80,13 @@ export function OpeningLoader() {
       role="status"
       transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.76, 0, 0.24, 1] }}
     >
-      <motion.div
+      <m.div
         animate={{ opacity: phase === "preparing" ? 0 : 1 }}
         className="opening-loader__visual"
         initial={false}
       >
         {/* transform 由 Motion 统一接管（x: -50% 替代原 CSS translateX），签名回弹保留。 */}
-        <motion.div
+        <m.div
           animate={charging ? { scale: [1, 1.08, 1] } : { scale: 1 }}
           aria-hidden="true"
           className="opening-loader__battery"
@@ -97,7 +97,7 @@ export function OpeningLoader() {
         >
           <div className="opening-loader__battery-body">
             {CELL_CHARGE_DELAYS.map((delay) => (
-              <motion.span
+              <m.span
                 animate={charging ? {
                   backgroundColor: CELL_COLORS,
                   opacity: 1,
@@ -115,7 +115,7 @@ export function OpeningLoader() {
             ))}
           </div>
           <span className="opening-loader__battery-terminal" />
-        </motion.div>
+        </m.div>
         {mounted ? (
           /* eslint-disable-next-line @next/next/no-img-element -- 开机动画的静态序列图，无需优化器 */
           <img
@@ -132,8 +132,8 @@ export function OpeningLoader() {
             width={700}
           />
         ) : null}
-      </motion.div>
+      </m.div>
       <span className="sr-only">正在加载陈远的个人网站</span>
-    </motion.div>
+    </m.div>
   );
 }

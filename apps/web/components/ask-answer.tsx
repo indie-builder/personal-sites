@@ -1,70 +1,100 @@
 "use client";
 
 // 随 Ask 面板的懒加载 chunk 一起下发，避免首屏全局 CSS 多背约 34KB(gzip)。
+import "@openuidev/react-ui/defaults.css";
 import "@openuidev/react-ui/components.css";
 // 公式样式与 overrides 固定的 KaTeX renderer 同版，随 Ask 一起懒加载。
 import "katex/dist/katex.min.css";
 
 import {
-  createLibrary,
   Renderer,
   type ActionEvent,
-  type ComponentGroup,
+  type Library,
   type OpenUIError,
   type ParseResult,
 } from "@openuidev/react-lang";
-import { ThemeProvider, safeOpenUrl, type Theme } from "@openuidev/react-ui";
-import { openuiLibrary } from "@openuidev/react-ui/genui-lib";
+import { memo, useCallback, useState, type CSSProperties } from "react";
 
-import { memo, useCallback, useState } from "react";
-
+import {
+  AccordionComponent,
+  CalloutComponent,
+  CardComponent,
+  CardHeaderComponent,
+  CodeBlockComponent,
+  InlineHeaderComponent,
+  MarkDownRendererComponent,
+  SeparatorComponent,
+  StackComponent,
+  StepsComponent,
+  TabsComponent,
+  TextCalloutComponent,
+  TextContentComponent,
+} from "@/components/ask-openui-content";
+import {
+  ButtonComponent,
+  ButtonsComponent,
+  EntityListComponent,
+  IconButtonComponent,
+  IconComponent,
+  NullComponent,
+  TableComponent,
+  TagBlockComponent,
+  TagComponent,
+} from "@/components/ask-openui-data";
+import { ALLOWED_COMPONENT_GROUPS, ASK_OPENUI_JSON_SCHEMA } from "@/components/ask-openui-schema";
 import type { AskSource } from "@/lib/ask-types";
 
-const ALLOWED_COMPONENT_GROUPS: ComponentGroup[] = [
-  {
-    name: "Layout",
-    components: ["Stack", "Tabs", "TabItem", "Accordion", "AccordionItem", "Steps", "StepsItem", "Separator"],
-  },
-  {
-    name: "Content",
-    components: ["Card", "CardHeader", "TextContent", "MarkDownRenderer", "Callout", "TextCallout", "CodeBlock", "InlineHeader"],
-  },
-  {
-    name: "Tables",
-    components: ["Table", "Col"],
-  },
-  {
-    name: "Buttons",
-    components: ["Button", "Buttons", "IconButton"],
-  },
-  {
-    name: "Data Display",
-    components: ["TagBlock", "Tag", "Icon", "EntityList"],
-  },
-];
+const ASK_OPENUI_THEME_STYLE = {
+  "--openui-font-body": "var(--font-sans)",
+  "--openui-font-heading": "var(--font-sans)",
+  "--openui-font-label": "var(--font-sans)",
+  "--openui-text-body-default": "400 13px/1.65 var(--font-sans)",
+  "--openui-text-body-sm": "400 13px/1.65 var(--font-sans)",
+  "--openui-text-heading-sm": "610 14px/1.45 var(--font-sans)",
+  "--openui-text-heading-md": "610 14px/1.45 var(--font-sans)",
+} as CSSProperties;
+
+function makeComponentEntry(name: string, component: unknown) {
+  return { name, props: {}, description: "", ref: {}, component };
+}
 
 // 只注册只读展示与追问组件，屏蔽表单、输入框、弹窗、可编辑表格与任意外部图片/背景图组件。
-export const askOpenuiLibrary = createLibrary({
+export const askOpenuiLibrary = {
+  id: "ask-openui-library",
+  __libraryId: "ask-openui-library",
   root: "Stack",
   componentGroups: ALLOWED_COMPONENT_GROUPS,
-  components: ALLOWED_COMPONENT_GROUPS.flatMap((group) =>
-    group.components.map((name) => {
-      const component = openuiLibrary.components[name];
-      if (!component) throw new Error(`Missing allowed OpenUI component: ${name}`);
-      return component;
-    }),
-  ),
-});
-
-const theme: Theme = {
-  fontBody: "var(--font-sans)",
-  fontHeading: "var(--font-sans)",
-  fontLabel: "var(--font-sans)",
-  textBodyDefault: "400 13px/1.65 var(--font-sans)",
-  textBodySm: "400 13px/1.65 var(--font-sans)",
-  textHeadingSm: "610 14px/1.45 var(--font-sans)",
-  textHeadingMd: "610 14px/1.45 var(--font-sans)",
-};
+  components: {
+    Stack: makeComponentEntry("Stack", StackComponent),
+    Tabs: makeComponentEntry("Tabs", TabsComponent),
+    TabItem: makeComponentEntry("TabItem", NullComponent),
+    Accordion: makeComponentEntry("Accordion", AccordionComponent),
+    AccordionItem: makeComponentEntry("AccordionItem", NullComponent),
+    Steps: makeComponentEntry("Steps", StepsComponent),
+    StepsItem: makeComponentEntry("StepsItem", NullComponent),
+    Separator: makeComponentEntry("Separator", SeparatorComponent),
+    Card: makeComponentEntry("Card", CardComponent),
+    CardHeader: makeComponentEntry("CardHeader", CardHeaderComponent),
+    TextContent: makeComponentEntry("TextContent", TextContentComponent),
+    MarkDownRenderer: makeComponentEntry("MarkDownRenderer", MarkDownRendererComponent),
+    Callout: makeComponentEntry("Callout", CalloutComponent),
+    TextCallout: makeComponentEntry("TextCallout", TextCalloutComponent),
+    CodeBlock: makeComponentEntry("CodeBlock", CodeBlockComponent),
+    InlineHeader: makeComponentEntry("InlineHeader", InlineHeaderComponent),
+    Table: makeComponentEntry("Table", TableComponent),
+    Col: makeComponentEntry("Col", NullComponent),
+    Button: makeComponentEntry("Button", ButtonComponent),
+    Buttons: makeComponentEntry("Buttons", ButtonsComponent),
+    IconButton: makeComponentEntry("IconButton", IconButtonComponent),
+    TagBlock: makeComponentEntry("TagBlock", TagBlockComponent),
+    Tag: makeComponentEntry("Tag", TagComponent),
+    Icon: makeComponentEntry("Icon", IconComponent),
+    EntityList: makeComponentEntry("EntityList", EntityListComponent),
+  },
+  toJSONSchema: () => ASK_OPENUI_JSON_SCHEMA,
+  prompt: () => "",
+  toSpec: () => ({ root: "Stack", components: {}, componentGroups: ALLOWED_COMPONENT_GROUPS }),
+} as unknown as Library;
 
 function parseUrl(input: string, base?: string): URL | null {
   return URL.canParse(input, base) ? new URL(input, base) : null;
@@ -126,7 +156,7 @@ export const AskAnswer = memo(function AskAnswer({
     if (isStreaming) return;
     if (event.type === "open_url" && typeof event.params.url === "string") {
       const allowedUrl = resolveAllowedAskUrl(event.params.url, sources);
-      if (allowedUrl) safeOpenUrl(allowedUrl);
+      if (allowedUrl) window.open(allowedUrl, "_blank", "noopener,noreferrer");
     }
     if (event.type === "continue_conversation") {
       const question = event.humanFriendlyMessage.trim();
@@ -135,18 +165,16 @@ export const AskAnswer = memo(function AskAnswer({
   };
 
   return (
-    <div className="ask-openui">
-      <ThemeProvider cssSelector=".ask-openui" lightTheme={theme} mode="light">
-        <Renderer
-          isStreaming={isStreaming}
-          library={askOpenuiLibrary}
-          onAction={onAction}
-          onError={onError}
-          onParseResult={onParseResult}
-          publishObservability={false}
-          response={source}
-        />
-      </ThemeProvider>
+    <div className="ask-openui" style={ASK_OPENUI_THEME_STYLE}>
+      <Renderer
+        isStreaming={isStreaming}
+        library={askOpenuiLibrary}
+        onAction={onAction}
+        onError={onError}
+        onParseResult={onParseResult}
+        publishObservability={false}
+        response={source}
+      />
       {!isStreaming && (invalid || !hasRoot) ? <p role="alert">回答未能完整显示，请重新提问。</p> : null}
     </div>
   );

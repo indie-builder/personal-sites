@@ -1,6 +1,7 @@
 import { DateTimeString } from "@site/effect/schema";
 import "@tanstack/react-start/server-only";
 
+import type Database from "better-sqlite3";
 import { statSync } from "node:fs";
 import { Schema } from "effect";
 
@@ -20,6 +21,14 @@ function occurrences(text: string, needle: string) {
   }
 }
 
+const STAT_CHECK_INTERVAL_MS = 1_000;
+const LOCAL_ASK_FTS_SQL = `SELECT documents.id, bm25(ask_documents_fts, 6.0, 1.0) AS rank
+        FROM ask_documents_fts
+        JOIN ask_documents AS documents ON documents.rowid = ask_documents_fts.rowid
+        WHERE ask_documents_fts MATCH ? AND documents.source_scope = ?
+        ORDER BY rank
+        LIMIT ?`;
+
 const localSearchRowSchema = Schema.Struct({
   content: Schema.String.check(Schema.isMinLength(1)),
   id: Schema.String.check(Schema.isMinLength(1)),
@@ -36,6 +45,9 @@ const localSearchFtsRowSchema = Schema.Struct({
   rank: Schema.Number.check(Schema.isFinite()),
 });
 
+const decodeLocalSearchRow = Schema.decodeUnknownSync(localSearchRowSchema);
+const decodeLocalSearchFtsRow = Schema.decodeUnknownSync(localSearchFtsRowSchema);
+
 type LocalAskDocument = Omit<AskSource, "scope"> & {
   score: number;
   scope: Exclude<AskDocumentScope, "ai-news">;
@@ -49,24 +61,59 @@ type DailySearchCorpusEntry = Omit<LocalAskDocument, "score"> & {
   lowercaseTitle: string;
 };
 
-// 语料随部署冻结（curation.sqlite 打包进产物）：按 DB 文件 mtime 做模块级缓存，
-// 字节模式（函数运行时）没有文件，用常量 0 等价表达「每进程一份」。小写文本只
-// 预处理一次，避免每次提问都全表 SELECT + 逐行 Schema decode + 三次 lowercase
-//（检索的 fallback 路径下单次提问会重复调用本函数多次）。
-let dailySearchCorpusCache: { entries: DailySearchCorpusEntry[]; mtimeMs: number } | undefined;
+type ScopePartition = {
+  byId: Map<string, DailySearchCorpusEntry>;
+  entries: DailySearchCorpusEntry[];
+};
 
-function getDailySearchCorpus(): DailySearchCorpusEntry[] {
+type DailySearchCorpusCache = {
+  byScope: Record<LocalAskDocument["scope"], ScopePartition>;
+  ftsStatement: Database.Statement | null;
+  lastCheckedAt: number;
+  mtimeMs: number;
+};
+
+function prepareFtsStatement(database: Database.Database): Database.Statement | null {
+  try {
+    return database.prepare(LOCAL_ASK_FTS_SQL);
+  } catch {
+    return null;
+  }
+}
+
+// 语料随部署冻结（curation.sqlite 打包进产物）：按数据库实例与文件 mtime 做缓存，
+// 字节模式（函数运行时）没有文件，用常量 0 等价表达「每进程一份」。按 scope 预分桶并建
+// id 索引，小写文本与 FTS 语句只预处理一次，避免单次提问内重复 stat / filter / 建 Map。
+const dailySearchCorpusCaches = new WeakMap<object, DailySearchCorpusCache>();
+
+function getDailySearchCorpus(): DailySearchCorpusCache {
+  const database = getPublicDatabase();
+  const cached = dailySearchCorpusCaches.get(database);
+  const now = Date.now();
+  if (cached && now - cached.lastCheckedAt < STAT_CHECK_INTERVAL_MS) {
+    return cached;
+  }
+
   const localFile = resolveLocalDataFile("curation.sqlite");
   const mtimeMs = localFile ? statSync(localFile).mtimeMs : 0;
-  if (dailySearchCorpusCache?.mtimeMs === mtimeMs) return dailySearchCorpusCache.entries;
+  if (cached && cached.mtimeMs === mtimeMs) {
+    cached.lastCheckedAt = now;
+    return cached;
+  }
 
-  const entries = getPublicDatabase()
+  const byScope: Record<LocalAskDocument["scope"], ScopePartition> = {
+    daily: { byId: new Map(), entries: [] },
+    "open-source": { byId: new Map(), entries: [] },
+    profile: { byId: new Map(), entries: [] },
+  };
+  const rows = database
     .prepare(
       "SELECT id, source_scope, published_at, title, section, content, search_text, source_id, source_url FROM ask_documents",
     )
-    .all()
-    .map((row) => Schema.decodeUnknownSync(localSearchRowSchema)(row))
-    .map((row) => ({
+    .all();
+  for (const rawRow of rows) {
+    const row = decodeLocalSearchRow(rawRow);
+    const entry: DailySearchCorpusEntry = {
       content: row.content,
       id: row.id,
       lowercaseContent: row.content.toLocaleLowerCase("en-US"),
@@ -78,25 +125,32 @@ function getDailySearchCorpus(): DailySearchCorpusEntry[] {
       sourceId: row.source_id,
       sourceUrl: row.source_url,
       title: row.title,
-    }));
-  dailySearchCorpusCache = { entries, mtimeMs };
-  return entries;
+    };
+    const partition = byScope[entry.scope];
+    partition.entries.push(entry);
+    partition.byId.set(entry.id, entry);
+  }
+  const nextCache: DailySearchCorpusCache = {
+    byScope,
+    ftsStatement: cached !== undefined ? cached.ftsStatement : prepareFtsStatement(database),
+    lastCheckedAt: now,
+    mtimeMs,
+  };
+  dailySearchCorpusCaches.set(database, nextCache);
+  return nextCache;
 }
 
-function searchLocalAskFts(query: string, scope: LocalAskDocument["scope"], limit: number) {
-  if (Array.from(query).length < 3) return [];
+function searchLocalAskFts(
+  statement: Database.Statement | null,
+  query: string,
+  scope: LocalAskDocument["scope"],
+  limit: number,
+) {
+  if (!statement || Array.from(query).length < 3) return [];
   try {
-    return getPublicDatabase()
-      .prepare(
-        `SELECT documents.id, bm25(ask_documents_fts, 6.0, 1.0) AS rank
-        FROM ask_documents_fts
-        JOIN ask_documents AS documents ON documents.rowid = ask_documents_fts.rowid
-        WHERE ask_documents_fts MATCH ? AND documents.source_scope = ?
-        ORDER BY rank
-        LIMIT ?`,
-      )
+    return statement
       .all(`"${query.replaceAll('"', '""')}"`, scope, limit)
-      .map((row) => Schema.decodeUnknownSync(localSearchFtsRowSchema)(row));
+      .map((row) => decodeLocalSearchFtsRow(row));
   } catch {
     return [];
   }
@@ -115,9 +169,9 @@ export function searchLocalAskDocuments(
   const needle = query.trim().toLocaleLowerCase("en-US");
   if (!needle) return [];
 
-  const corpus = getDailySearchCorpus().filter((entry) => entry.scope === scope);
-  const byId = new Map(corpus.map((entry) => [entry.id, entry]));
-  const ftsRows = searchLocalAskFts(needle, scope, limit * 4);
+  const corpusCache = getDailySearchCorpus();
+  const { byId, entries } = corpusCache.byScope[scope];
+  const ftsRows = searchLocalAskFts(corpusCache.ftsStatement, needle, scope, limit * 4);
   if (ftsRows.length > 0) {
     return ftsRows
       .flatMap((row, index) => {
@@ -135,16 +189,16 @@ export function searchLocalAskDocuments(
       .slice(0, limit);
   }
 
-  return corpus
-    .map((entry) =>
-      toAskDocument(
-        entry,
-        occurrences(entry.lowercaseTitle, needle) * 8 +
-          occurrences(entry.lowercaseSearchText, needle) * 2 +
-          occurrences(entry.lowercaseContent, needle),
-      ),
-    )
-    .filter((row) => row.score > 0)
+  const hits: LocalAskDocument[] = [];
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index]!;
+    const score =
+      occurrences(entry.lowercaseTitle, needle) * 8 +
+      occurrences(entry.lowercaseSearchText, needle) * 2 +
+      occurrences(entry.lowercaseContent, needle);
+    if (score > 0) hits.push(toAskDocument(entry, score));
+  }
+  return hits
     .sort((left, right) => right.score - left.score || (right.publishedAt ?? "").localeCompare(left.publishedAt ?? ""))
     .slice(0, limit);
 }

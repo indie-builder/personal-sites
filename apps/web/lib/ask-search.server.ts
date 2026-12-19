@@ -41,20 +41,30 @@ function searchDocuments(query: string, scope: AskScope, limit = DEFAULT_ASK_SEA
   return Effect.gen(function* () {
     const localScopes =
       scope === "all" ? (["profile", "daily", "open-source"] as const) : scope === "ai-news" ? [] : [scope];
-    const batches: RankedBatch[] = yield* attempt("ask.local-search", () =>
+    const searchLocal = attempt("ask.local-search", () =>
       localScopes.map((localScope) => ({
         documents: searchLocalAskDocuments(query, localScope),
       })),
     );
-    const aiDocuments =
-      scope === "all" || scope === "ai-news"
-        ? (yield* searchAiNewsDocuments(query)).map((document) => ({
-            ...document,
-            scope: "ai-news" as const,
-            section: null,
-          }))
-        : [];
-    if (aiDocuments.length > 0) batches.push({ documents: aiDocuments });
+    const includeAiNews = scope === "all" || scope === "ai-news";
+    const [aiDocuments, localBatches] = includeAiNews
+      ? yield* Effect.all(
+          [
+            searchAiNewsDocuments(query).pipe(
+              Effect.map((documents) =>
+                documents.map((document) => ({
+                  ...document,
+                  scope: "ai-news" as const,
+                  section: null,
+                })),
+              ),
+            ),
+            localScopes.length > 0 ? searchLocal : Effect.succeed([] as RankedBatch[]),
+          ],
+          { concurrency: 2 },
+        )
+      : [[], yield* searchLocal];
+    const batches: RankedBatch[] = aiDocuments.length > 0 ? [...localBatches, { documents: aiDocuments }] : localBatches;
     return fuseAskSearchDocuments(batches, limit);
   });
 }

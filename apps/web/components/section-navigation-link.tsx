@@ -97,6 +97,7 @@ export function SectionNavigationLink({
       {...props}
       className={className}
       data-transitioning={isNavigating ? "true" : undefined}
+      preload="intent"
       to={href}
       ref={link}
       onClick={(event) => {

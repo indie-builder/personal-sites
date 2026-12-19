@@ -28,8 +28,8 @@ vi.mock("next/image", () => ({
   default: (props: ImgHTMLAttributes<HTMLImageElement>) => createElement("img", props),
 }));
 
-vi.mock("motion/react", () => ({
-  motion: {
+vi.mock("motion/react", () => {
+  const motionElements = {
     div: ({ children, ...motionProps }: MotionDivProps) => {
       const props = { ...motionProps };
       if (props.onAnimationComplete) motionState.onAnimationComplete = props.onAnimationComplete;
@@ -46,9 +46,13 @@ vi.mock("motion/react", () => ({
       delete props.transition;
       return createElement("span", props);
     },
-  },
-  useReducedMotion: () => motionState.reduceMotion,
-}));
+  };
+  return {
+    m: motionElements,
+    motion: motionElements,
+    useReducedMotion: () => motionState.reduceMotion,
+  };
+});
 
 describe("OpeningLoader", () => {
   beforeEach(() => {

@@ -10,7 +10,11 @@ import {
 } from "@/lib/ask-guardrail.server";
 import { checkAskRateLimit } from "@/lib/ask-limiter.server";
 import { searchAskDocuments } from "@/lib/ask-search.server";
-import { readAskSessionGuardrailContext, streamAskAnswer } from "@/lib/ask-session.server";
+import {
+  readAskSessionGuardrailContext,
+  streamAskAnswer,
+  type AskSessionCarrier,
+} from "@/lib/ask-session.server";
 import { askIdPattern, askScopes } from "@/lib/ask-types";
 
 const MAX_ASK_BODY_BYTES = 16_384;
@@ -28,6 +32,7 @@ const requestSchema = Schema.Struct({
 });
 
 const requestBodySchema = Schema.fromJsonString(requestSchema);
+const decodeRequestBody = Schema.decodeUnknownResult(requestBodySchema);
 
 function payloadTooLargeResponse() {
   return Response.json(
@@ -81,19 +86,22 @@ export const Route = createFileRoute("/api/ask")({
           return payloadTooLargeResponse();
         }
 
-        const parsed = Schema.decodeUnknownResult(requestBodySchema)(rawBody);
+        const parsed = decodeRequestBody(rawBody);
         if (Result.isFailure(parsed)) return Response.json({ error: "问题、范围或浏览器会话标识无效。" }, { status: 400 });
 
         if (isAskGuardrailCircuitOpen()) {
           return Response.json({ error: "问答服务暂时不可用，请稍后再试。" }, { status: 503 });
         }
 
+        const sessionCarrier: AskSessionCarrier = {};
         let sessionContext = "";
         try {
           sessionContext = await Effect.runPromise(
-            readAskSessionGuardrailContext(parsed.success.visitorId, parsed.success.conversationId).pipe(
-              Effect.catch(() => Effect.succeed("")),
-            ),
+            readAskSessionGuardrailContext(
+              parsed.success.visitorId,
+              parsed.success.conversationId,
+              sessionCarrier,
+            ).pipe(Effect.catch(() => Effect.succeed(""))),
             { signal: request.signal },
           );
         } catch {
@@ -149,11 +157,19 @@ export const Route = createFileRoute("/api/ask")({
                 return;
               }
 
+              let sourcesSent = false;
+              const emitSources = () => {
+                if (sourcesSent) return;
+                sourcesSent = true;
+                write("sources", { sources });
+              };
               await Effect.runPromise(
                 streamAskAnswer({
                   conversationId: parsed.success.conversationId,
                   format: parsed.success.format,
+                  onAnswerComplete: emitSources,
                   onText: (delta) => write("text", { delta }),
+                  prefetchedSession: sessionCarrier.snapshot,
                   question: parsed.success.question,
                   // 客户端断连即中止生成，不再为已离开的访客烧 token。
                   signal,
@@ -162,7 +178,7 @@ export const Route = createFileRoute("/api/ask")({
                 }),
                 { signal },
               );
-              write("sources", { sources });
+              emitSources();
               write("done", {});
             } catch (error) {
               if (signal.aborted) return;

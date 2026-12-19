@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
+import { m, useMotionValue, useReducedMotion, useSpring } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 // 指针视差：弹幕信号层整体跟随指针轻微漂移，松手后弹簧回中。
@@ -43,7 +43,7 @@ export function DotFieldParallax({ children }: { children: ReactNode }) {
   }, [reduceMotion]);
 
   return (
-    <motion.div
+    <m.div
       aria-hidden="true"
       className="interactive-dot-field__signals"
       ref={signalsRef}
@@ -64,6 +64,6 @@ export function DotFieldParallax({ children }: { children: ReactNode }) {
       style={{ x: reduceMotion ? 0 : x, y: reduceMotion ? 0 : y }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

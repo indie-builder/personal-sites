@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AskAnswer, askOpenuiLibrary, resolveAllowedAskUrl } from "@/components/ask-answer";
@@ -93,5 +93,17 @@ describe("AskAnswer OpenUI component allowlist & URL restriction", () => {
     fireEvent.click(screen.getByRole("button", { name: "查看引用仓库" }));
     expect(openSpy).toHaveBeenCalledTimes(1);
     expect(openSpy).toHaveBeenCalledWith("https://github.com/indie-builder/repo", "_blank", "noopener,noreferrer");
+  });
+
+  it("renders inline and display KaTeX formulas in TextContent without rehype-katex", async () => {
+    const markdown = "行内公式：$$x_i^2$$。\n\n$$\n\\frac{a_1+b^2}{c_3}\n$$";
+    render(<AskAnswer isStreaming={false} source={`root = TextContent(${JSON.stringify(markdown)})`} />);
+
+    await waitFor(() => {
+      expect(document.querySelectorAll(".katex")).toHaveLength(2);
+    });
+    expect(document.querySelectorAll(".katex-display")).toHaveLength(1);
+    expect(document.querySelectorAll(".katex-error")).toHaveLength(0);
+    expect(document.querySelectorAll(".katex-mathml")).toHaveLength(2);
   });
 });

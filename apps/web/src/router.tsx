@@ -12,6 +12,8 @@ export function getRouter() {
     // 直接复用 30 秒内的 loader 数据，避免返回时同步重挂起把整棵旧树隐藏
     //（React 对同步挂起会 display:none!important 隐藏当前树）。
     defaultStaleTime: 30_000,
+    // 悬停/意图预取的数据在 30 秒内直接复用，避免点击跳转时重复触发服务端读取。
+    defaultPreloadStaleTime: 30_000,
   });
 }
 
