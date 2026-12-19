@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { OpenSourceEntry } from "../lib/open-source-types";
+import type { OpenSourceEntry } from "../src/lib/open-source-types";
 
 type FakeRow = { content_json: string };
 
@@ -14,8 +14,8 @@ const fakeDb = {
 };
 let currentRows: FakeRow[] = [];
 
-vi.mock("../lib/public-database", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../lib/public-database")>()),
+vi.mock("../src/lib/public-database", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/public-database")>()),
   getPublicDatabase: () => fakeDb,
 }));
 
@@ -52,7 +52,7 @@ describe("open-source public API", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("slices the curated list into { hasMore, items } pages", async () => {
-    const { getOpenSourcePage } = await import("../lib/open-source");
+    const { getOpenSourcePage } = await import("../src/lib/open-source");
 
     const firstPage = await Effect.runPromise(getOpenSourcePage());
     expect(firstPage.items).toHaveLength(20);

@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-start/server-only", () => ({}));
-const { getCurationNeighbors, getCurationPage, getCurationTags, getPromptsCurationPage, PROMPT_TAG } = await import("../lib/curation");
+const { getCurationNeighbors, getCurationPage, getCurationTags, getPromptsCurationPage, PROMPT_TAG } = await import("../src/lib/curation");
 const { Route } = await import("../src/routes/api/prompts");
 // vitest 不经过 TanStack 的 vite 插件：server handlers 挂在 route options 上。
 const GET = (Route.options.server!.handlers as { GET: (ctx: { request: Request }) => Response | Promise<Response> }).GET;

@@ -8,7 +8,7 @@ import path from "node:path";
 import { Effect, Schema, Stream, Semaphore } from "effect";
 import { io, OperationError } from "@site/effect";
 
-import { requireBigModelApiKey, resolveBigModel, resolveBigModelBaseUrl } from "../../../config/bigmodel.mjs";
+import { requireBigModelApiKey, resolveBigModel, resolveBigModelBaseUrl } from "../../../../config/bigmodel.mjs";
 import type { AskSource } from "@/lib/ask-types";
 import openuiPrompt from "@/lib/ask-openui-prompt.json";
 import { getAdminSupabaseClient } from "@/lib/supabase.server";

@@ -49,7 +49,7 @@
 - `last_started_at` 与 `lease_until` 组成 owner token，成功与失败释放均按 token 条件更新，旧任务不能释放已被新任务取得的租约。每次数据写入前检查 token 和租约有效期。生产起始时间在 Effect 执行时取值，测试传入的历史时间按运行时已用时推进。
 - 这些是租约 owner 修复与 deadline/abort 防护，不提供数据库强事务 fencing。所有权检查和数据写入仍是不同事务，HTTP abort 不保证回滚已到达服务器的写入；租约获取已提交但响应丢失时，也只能等租期到期。严格阻止旧 owner 的延迟提交需要数据库 RPC，在同一事务中锁定状态行、验证 token 与租期并执行写入；本轮未实施该迁移。
 - 原始备份仍按内容时间保留 8 天。公开投影不再按年龄直接删除；只有已上线 SQLite 包含完全相同的公开内容，且记录超过 3 天，才可清理。
-- 网站服务端通过 `apps/web/lib/ai-news.ts` 合并 SQLite 与 Supabase 增量：列表分页、详情、Ask 检索及 Sitemap 使用同一归档。Supabase 同 id 的新版本覆盖归档版本；详情确认无更新后使用 SQLite。
+- 网站服务端通过 `apps/web/src/lib/ai-news.ts` 合并 SQLite 与 Supabase 增量：列表分页、详情、Ask 检索及 Sitemap 使用同一归档。Supabase 同 id 的新版本覆盖归档版本；详情确认无更新后使用 SQLite。
 
 ## 历史归档与发布
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getXAppDeepLink, isMobileUserAgent } from "../lib/x-app-link";
+import { getXAppDeepLink, isMobileUserAgent } from "../src/lib/x-app-link";
 
 describe("getXAppDeepLink", () => {
   it("converts X post URLs to the native status route", () => {

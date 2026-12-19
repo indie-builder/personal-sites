@@ -4,7 +4,7 @@ import { CurationEntryLoading } from "@/components/curation-entry-loading";
 import { CurationEntryView } from "@/components/curation-entry";
 import { buildCurationEntryHead } from "@/components/curation-entry-head";
 import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
-import { fetchCurationEntry } from "@/src/functions/content";
+import { fetchCurationEntry } from "@/functions/content";
 
 // 注意：板块归属为 curation 的剪报详情；设计板块的同一份条目在 /design/$id。
 // 首次访问按需生成，随后五分钟内复用页面结果。

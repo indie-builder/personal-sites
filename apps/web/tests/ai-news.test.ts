@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { aiNewsItemContentSchema } from "../lib/ai-news-schema";
+import { aiNewsItemContentSchema } from "../src/lib/ai-news-schema";
 import {
   formatAiNewsClock,
   formatAiNewsRelativeTime,
@@ -10,8 +10,8 @@ import {
   getAiNewsOriginalAction,
   groupAiNewsByDay,
   listAiNewsCategories,
-} from "../lib/ai-news-types";
-import type { AiNewsItem } from "../lib/ai-news-types";
+} from "../src/lib/ai-news-types";
+import type { AiNewsItem } from "../src/lib/ai-news-types";
 
 const sampleItem: AiNewsItem = {
   category: "ai-models",

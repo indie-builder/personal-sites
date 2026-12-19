@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 // lib/curation 顶部 import "server-only" 只面向 RSC 边界；测试里替换为空实现。
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 
-const { getCurationNeighbors, getCurationPage, getDouyinCurationPage } = await import("../lib/curation");
+const { getCurationNeighbors, getCurationPage, getDouyinCurationPage } = await import("../src/lib/curation");
 const { Route } = await import("../src/routes/api/douyin");
 // vitest 不经过 TanStack 的 vite 插件：server handlers 挂在 route options 上。
 const GET = (Route.options.server!.handlers as { GET: (ctx: { request: Request }) => Response | Promise<Response> }).GET;

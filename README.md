@@ -47,7 +47,7 @@ Build, test, and browser e2e commands are defined in `package.json` and [AGENTS.
 
 ## Native clients
 
-[Android](android/README.md) (Kotlin + Jetpack Compose, Android 12+, JDK 17+), [iOS](ios/README.md) (Swift 6 + SwiftUI, iOS 26+, no third-party dependencies), and the [WeChat Mini Program](apps/miniprogram/README.md) (native TypeScript, WXML and WXSS) read the public content GET APIs and ask through `POST /api/ask`. Build and verification follow each client's README. The Mini Program also reads the independent portfolio's public API; WeChat publication requires a real AppID and approved domains.
+[Android](apps/android/README.md) (Kotlin + Jetpack Compose, Android 12+, JDK 17+), [iOS](apps/ios/README.md) (Swift 6 + SwiftUI, iOS 26+, no third-party dependencies), and the [WeChat Mini Program](apps/miniprogram/README.md) (native TypeScript, WXML and WXSS) read the public content GET APIs and ask through `POST /api/ask`. Build and verification follow each client's README. The Mini Program also reads the independent portfolio's public API; WeChat publication requires a real AppID and approved domains.
 
 ## Data and privacy
 
@@ -57,7 +57,7 @@ Public data splits in two. Daily updates merge the read-only `data/ai-news.sqlit
 
 ## Tech stack
 
-TanStack Start on Vite with Nitro, React, Tailwind CSS, and Motion on Vercel; public page reads go through server functions and routes declare CDN `Cache-Control` (`s-maxage` plus `stale-while-revalidate`); Effect for business I/O; Supabase and read-only SQLite snapshots for public data; Zhipu GLM streaming for Ask; Vitest, Playwright, and the e2e runner for tests. The dated version baseline and open audit items are recorded in [tech-stack maintenance](docs/tech-stack-maintenance.md); exact dependencies live in each workspace `package.json`, `bun.lock`, and `android/gradle/libs.versions.toml`.
+TanStack Start on Vite with Nitro, React, Tailwind CSS, and Motion on Vercel; public page reads go through server functions and routes declare CDN `Cache-Control` (`s-maxage` plus `stale-while-revalidate`); Effect for business I/O; Supabase and read-only SQLite snapshots for public data; Zhipu GLM streaming for Ask; Vitest, Playwright, and the e2e runner for tests. The dated version baseline and open audit items are recorded in [tech-stack maintenance](docs/tech-stack-maintenance.md); exact dependencies live in each workspace `package.json`, `bun.lock`, and `apps/android/gradle/libs.versions.toml`.
 
 ## Documentation
 

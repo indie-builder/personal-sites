@@ -1,4 +1,4 @@
-import { siteProfile } from "../../../config/site-profile.mjs";
+import { siteProfile } from "../../../../config/site-profile.mjs";
 
 const MAX_FALLBACK_TERMS = 4;
 

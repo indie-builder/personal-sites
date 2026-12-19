@@ -4,7 +4,7 @@ import { DesignEntryLoading } from "@/components/curation-entry-loading";
 import { CurationEntryView } from "@/components/curation-entry";
 import { buildCurationEntryHead } from "@/components/curation-entry-head";
 import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
-import { fetchCurationEntry } from "@/src/functions/content";
+import { fetchCurationEntry } from "@/functions/content";
 
 // 迁移前本路由禁止 loading.tsx：设计板块会为 design 状态非 include 的条目抛出
 // notFound，旧框架依赖"响应未开始流式"才能返回真实 404。迁移后 loader 在渲染前

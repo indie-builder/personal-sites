@@ -4,7 +4,7 @@ import { OpenSourceStream } from "@/components/open-source-stream";
 import { FeedPage } from "@/components/page-shell";
 import { canonicalLinks } from "@/lib/metadata";
 import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
-import { fetchOpenSourceEntries } from "@/src/functions/content";
+import { fetchOpenSourceEntries } from "@/functions/content";
 
 // 公开投影随部署打包进 data/curation.sqlite，页面按五分钟缓存节奏更新。
 export const Route = createFileRoute("/open-source/")({

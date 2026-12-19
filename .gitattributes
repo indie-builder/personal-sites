@@ -3,4 +3,4 @@ apps/web/lib/ask-openui-prompt.json linguist-generated=true
 # Exported frame animation, subsequently optimized with SVGO (ba3f9f3).
 apps/web/public/images/ample-loader-sequence.svg linguist-generated=true
 # Xcode-maintained project serialization; keep this single project file intact.
-ios/ChenYuanSite.xcodeproj/project.pbxproj linguist-generated=true
+apps/ios/ChenYuanSite.xcodeproj/project.pbxproj linguist-generated=true

@@ -7,7 +7,7 @@ const ALLOWED_SERVER_DATA_FILES = new Set(["curation.sqlite", "ai-news.sqlite", 
 function buildCandidateDataDirs(): string[] {
   const dirs = new Set<string>([path.join(process.cwd(), "data")]);
   let current = path.dirname(fileURLToPath(import.meta.url));
-  for (let depth = 0; depth < 3; depth += 1) {
+  for (let depth = 0; depth < 4; depth += 1) {
     dirs.add(path.join(current, "data"));
     const parent = path.dirname(current);
     if (parent === current) break;

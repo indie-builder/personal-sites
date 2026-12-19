@@ -38,7 +38,7 @@ vi.mock("@tanstack/react-start", () => ({
 import { buildCurationEntryHead, type CurationEntryData } from "@/components/curation-entry-head";
 import type { CurationItem } from "@/lib/curation-types";
 import { SITE_URL } from "@/lib/site";
-import { fetchCurationEntry } from "@/src/functions/content";
+import { fetchCurationEntry } from "@/functions/content";
 
 const callFetchCurationEntry = (input: { context: "curation" | "design" | "prompts"; id: string }) =>
   fetchCurationEntry({ data: input }) as Promise<CurationEntryData | null>;

@@ -1,4 +1,4 @@
-import type { AskSource } from "../lib/ask-types.ts";
+import type { AskSource } from "../src/lib/ask-types.ts";
 import { expect, test } from "./helpers/loader-key.ts";
 import { openAssistant } from "./helpers/assistant.ts";
 import { emitAsk, installEmitAskMock } from "./helpers/ask-stream.ts";

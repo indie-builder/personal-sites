@@ -2,18 +2,18 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Route } from "../src/routes/api/ai-news/$id";
-import type { AiNewsItem } from "../lib/ai-news-types";
+import type { AiNewsItem } from "../src/lib/ai-news-types";
 
 // vitest 不经过 TanStack 的 vite 插件：server handlers 挂在 route options 上。
 const GET = (Route.options.server!.handlers as {
   GET: (ctx: { request: Request; params: { id: string } }) => Response | Promise<Response>;
 }).GET;
 
-vi.mock("../lib/ai-news", () => ({
+vi.mock("../src/lib/ai-news", () => ({
   getAiNewsItem: vi.fn(),
 }));
 
-const { getAiNewsItem } = await import("../lib/ai-news");
+const { getAiNewsItem } = await import("../src/lib/ai-news");
 const getAiNewsItemMock = vi.mocked(getAiNewsItem);
 
 const sampleItem: AiNewsItem = {

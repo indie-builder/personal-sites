@@ -29,14 +29,14 @@
       "files": [
         "tools/content/modules/**/*.mjs",
         "packages/public-data/src/**/*.{mjs,ts}",
-        "apps/web/lib/**/*.{ts,mjs}"
+        "apps/web/src/lib/**/*.{ts,mjs}"
       ],
       "rules": { "site-effect/execution-boundary": ["error", "business"] }
     },
     {
       "files": [
-        "apps/web/lib/paginated-route.ts",
-        "apps/web/lib/github-repository.server.ts"
+        "apps/web/src/lib/paginated-route.ts",
+        "apps/web/src/lib/github-repository.server.ts"
       ],
       "rules": { "site-effect/execution-boundary": "off" }
     },
@@ -54,9 +54,7 @@
     },
     {
       "files": [
-        "apps/web/src/**/*.{ts,tsx}",
-        "apps/web/components/**/*.{ts,tsx}",
-        "apps/web/lib/**/*.{ts,mjs}",
+        "apps/web/src/**/*.{ts,tsx,mjs}",
         "packages/public-data/src/**/*.{ts,mjs}"
       ],
       "rules": {
@@ -68,7 +66,7 @@
     {
       "files": [
         "apps/web/src/routes/**/*.tsx",
-        "apps/web/components/**/*.{ts,tsx}"
+        "apps/web/src/components/**/*.{ts,tsx}"
       ],
       "rules": {
         "site-arch/no-client-server-import": "error",

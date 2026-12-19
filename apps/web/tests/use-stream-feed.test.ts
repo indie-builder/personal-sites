@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { requestStreamPage, useStreamFeed } from "../components/use-stream-feed";
+import { requestStreamPage, useStreamFeed } from "../src/components/use-stream-feed";
 
 type TestItem = { id: string };
 

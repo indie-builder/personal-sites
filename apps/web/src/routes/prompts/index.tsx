@@ -5,7 +5,7 @@ import { FeedPage } from "@/components/page-shell";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import { canonicalLinks } from "@/lib/metadata";
 import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, pageCacheControl, REDIRECT_CACHE_CONTROL } from "@/lib/page-cache";
-import { fetchPromptsPage } from "@/src/functions/content";
+import { fetchPromptsPage } from "@/functions/content";
 
 // 提示词是每日关注里带「提示词」标签的公开子集，复用同一份策展投影与本机 SQLite；
 // 筛选状态放在 URL（tag），详情页点标签可回到同类内容。

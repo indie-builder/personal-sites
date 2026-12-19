@@ -5,7 +5,7 @@ import { FeedPage } from "@/components/page-shell";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import { canonicalLinks } from "@/lib/metadata";
 import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
-import { fetchDouyinPage } from "@/src/functions/content";
+import { fetchDouyinPage } from "@/functions/content";
 
 // 与 /curation 一致：策展投影随部署打包进 data/curation.sqlite，本页读本地库；
 // 缓存只对页面外壳有意义，内容更新以重新部署为准。

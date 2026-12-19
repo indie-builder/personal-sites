@@ -1,6 +1,6 @@
 import type { CurationItem } from "@/lib/curation-types";
 import { canonicalLinks, entryShareMeta } from "@/lib/metadata";
-import type { fetchCurationEntry } from "@/src/functions/content";
+import type { fetchCurationEntry } from "@/functions/content";
 
 export type CurationEntryContext = "curation" | "design" | "prompts";
 

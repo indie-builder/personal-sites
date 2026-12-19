@@ -12,8 +12,8 @@ const serverFnRuntime = vi.hoisted(() => ({
   setResponseHeader: vi.fn(),
 }));
 
-vi.mock("../lib/public-database", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../lib/public-database")>();
+vi.mock("../src/lib/public-database", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/lib/public-database")>();
   return {
     ...actual,
     getPublicDatabase: () => {
@@ -23,8 +23,8 @@ vi.mock("../lib/public-database", async (importOriginal) => {
   };
 });
 
-vi.mock("../lib/ai-news", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../lib/ai-news")>()),
+vi.mock("../src/lib/ai-news", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/ai-news")>()),
   getAiNewsItem: serverFnRuntime.getAiNewsItem,
   getAiNewsPage: serverFnRuntime.getAiNewsPage,
 }));
@@ -56,9 +56,9 @@ vi.mock("@tanstack/react-start/server", () => ({
   setResponseHeader: serverFnRuntime.setResponseHeader,
 }));
 
-const { getPublicDatabase } = await import("../lib/public-database");
-const { findCurationItem } = await import("../lib/curation");
-const { getOpenSourceEntry } = await import("../lib/open-source");
+const { getPublicDatabase } = await import("../src/lib/public-database");
+const { findCurationItem } = await import("../src/lib/curation");
+const { getOpenSourceEntry } = await import("../src/lib/open-source");
 const {
   fetchAiNewsItem,
   fetchAiNewsPage,
@@ -104,7 +104,7 @@ describe("内容单条读取", () => {
   });
 
   it("标签统计与相邻索引在同库实例内只读一次库", async () => {
-    const { getCurationNeighbors, getCurationTags, resetCurationCacheForTests } = await import("../lib/curation");
+    const { getCurationNeighbors, getCurationTags, resetCurationCacheForTests } = await import("../src/lib/curation");
     resetCurationCacheForTests();
     reads.length = 0;
     await Effect.runPromise(getCurationTags());
@@ -117,7 +117,7 @@ describe("内容单条读取", () => {
   });
 
   it("无查询参数 SSR 页面对任意 query 返回带缓存的 308 规范重定向", async () => {
-    const { redirectUnexpectedSearch } = await import("../lib/page-cache");
+    const { redirectUnexpectedSearch } = await import("../src/lib/page-cache");
     expect(redirectUnexpectedSearch(new Request("http://localhost/ai-news"))).toBeNull();
     const redirected = redirectUnexpectedSearch(new Request("http://localhost/ai-news?cb=123"));
     expect(redirected?.status).toBe(308);

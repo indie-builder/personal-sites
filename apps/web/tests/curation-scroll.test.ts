@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getCurationScrollTarget,
   observeCurationScrollEnd,
-} from "../components/curation-scroll";
+} from "../src/components/curation-scroll";
 
 type ObserverRecord = {
   callback: IntersectionObserverCallback;

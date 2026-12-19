@@ -2,15 +2,15 @@ import { Effect } from "effect";
 // @vitest-environment node
 import { afterAll, afterEach, expect, it, vi } from "vitest";
 import { newsSearchScore, openArchive, readArchivedItem } from "@site/public-data/ai-news/archive.mjs";
-import type { AiNewsItem } from "../lib/ai-news-types";
+import type { AiNewsItem } from "../src/lib/ai-news-types";
 
 const { maybeSingleSpy, readPublicRowsMock } = vi.hoisted(() => ({
   maybeSingleSpy: vi.fn(),
   readPublicRowsMock: vi.fn(),
 }));
 
-vi.mock("../lib/ai-news-archive.server", () => ({ getAiNewsArchive: () => db }));
-vi.mock("../lib/supabase.server", () => ({
+vi.mock("../src/lib/ai-news-archive.server", () => ({ getAiNewsArchive: () => db }));
+vi.mock("../src/lib/supabase.server", () => ({
   getPublicSupabaseClient: () => ({
     rpc: async (_name: string, { p_query, p_limit }: { p_query: string; p_limit: number }) => ({
       data: live
@@ -46,7 +46,7 @@ vi.mock("@site/public-data/ai-news/archive.mjs", async (original) => ({
   readPublicRows: readPublicRowsMock,
 }));
 
-vi.mock("../lib/public-database", () => ({ getPublicDatabase: () => publicDb }));
+vi.mock("../src/lib/public-database", () => ({ getPublicDatabase: () => publicDb }));
 
 const publicDb = openArchive(":memory:", false);
 publicDb.exec(`
@@ -106,9 +106,9 @@ afterAll(() => {
 });
 
 it("merges archive and live corrections across page boundaries, details, search and sitemap", async () => {
-  const { getAiNewsPage, getAiNewsItem, resetAiNewsCacheForTests, searchAiNewsDocuments } = await import("../lib/ai-news");
-  const { getSitemapRecords } = await import("../lib/discovery.server");
-  const { SITE_URL } = await import("../lib/site");
+  const { getAiNewsPage, getAiNewsItem, resetAiNewsCacheForTests, searchAiNewsDocuments } = await import("../src/lib/ai-news");
+  const { getSitemapRecords } = await import("../src/lib/discovery.server");
+  const { SITE_URL } = await import("../src/lib/site");
   resetAiNewsCacheForTests();
   readPublicRowsMock.mockClear();
   maybeSingleSpy.mockClear();
@@ -156,7 +156,7 @@ it("merges archive and live corrections across page boundaries, details, search 
 it("caches readLiveList, changedIds, and missing items within TTL and rejects out-of-range pagination", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-19T00:00:00.000Z"));
-  const { getAiNewsPage, getAiNewsItem, resetAiNewsCacheForTests, searchAiNewsDocuments } = await import("../lib/ai-news");
+  const { getAiNewsPage, getAiNewsItem, resetAiNewsCacheForTests, searchAiNewsDocuments } = await import("../src/lib/ai-news");
   resetAiNewsCacheForTests();
   readPublicRowsMock.mockClear();
   maybeSingleSpy.mockClear();
