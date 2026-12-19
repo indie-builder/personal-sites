@@ -56,7 +56,7 @@ struct PortfolioItemReader: View {
                         if !item.text.isEmpty {
                             Text(item.text).siteBodyStyle().textSelection(.enabled).padding(.top, 20)
                         }
-                        if let url = URL(string: item.sourceURL), !item.sourceURL.isEmpty {
+                        if let url = safeExternalURL(item.sourceURL) {
                             Divider().padding(.top, 24)
                             Button { openURL(url) } label: {
                                 HStack {

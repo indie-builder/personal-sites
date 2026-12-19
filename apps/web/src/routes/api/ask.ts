@@ -1,11 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Effect } from "effect";
-import { Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 
-import { checkAskGuardrail, guardrailMessage } from "@/lib/ask-guardrail.server";
+import {
+  checkAskGuardrail,
+  guardrailMessage,
+  isAskGuardrailCircuitOpen,
+  recordAskGuardrailFailure,
+  recordAskGuardrailSuccess,
+} from "@/lib/ask-guardrail.server";
 import { checkAskRateLimit } from "@/lib/ask-limiter.server";
 import { searchAskDocuments } from "@/lib/ask-search.server";
-import { streamAskAnswer } from "@/lib/ask-session.server";
+import { readAskSessionGuardrailContext, streamAskAnswer } from "@/lib/ask-session.server";
 import { askIdPattern, askScopes } from "@/lib/ask-types";
 
 const sessionSchema = Schema.Struct({
@@ -20,11 +25,14 @@ const requestSchema = Schema.Struct({
   scope: Schema.Literals(askScopes),
 });
 
-// x-real-ip 由平台边缘按真实连接对端写入，客户端无法伪造；
-// x-forwarded-for 的链首是请求方可以自行注入的部分，只取链尾（边缘追加的真实 IP）。
+// 仅在 Vercel 边缘环境下信任平台注入的客户端 IP 头；本地或直连环境忽略可伪造的代理头。
 function getClientIp(request: Request) {
+  if (process.env.VERCEL !== "1") return "local";
   return (
-    request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "local"
+    request.headers.get("x-vercel-forwarded-for")?.split(",").at(-1)?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
+    "local"
   );
 }
 
@@ -39,8 +47,9 @@ export const Route = createFileRoute("/api/ask")({
         // 限流只依赖 IP，提到请求体解析之前，被限的请求不必先读完整 body。
         let limit;
         try {
-          limit = await Effect.runPromise(checkAskRateLimit(getClientIp(request)));
+          limit = await Effect.runPromise(checkAskRateLimit(getClientIp(request)), { signal: request.signal });
         } catch (error) {
+          if (request.signal.aborted) return new Response(null, { status: 499 });
           console.error("Public ask shared rate limit failed", error);
           return Response.json({ error: "问答服务暂时不可用，请稍后再试。" }, { status: 503 });
         }
@@ -54,16 +63,45 @@ export const Route = createFileRoute("/api/ask")({
         const parsed = Schema.decodeUnknownResult(requestSchema)(await request.json().catch(() => null));
         if (Result.isFailure(parsed)) return Response.json({ error: "问题、范围或浏览器会话标识无效。" }, { status: 400 });
 
-        // 护栏：越狱 / 索取私密数据 / 离题。失败即放行（个人站宁可漏放不可误拦），
-        // 只记录不阻断；判定本身也带超时与零重试。
-        const verdict = await Effect.runPromise(
-          checkAskGuardrail(parsed.success.question).pipe(
-            Effect.catch((error) => {
-              console.error("Public ask guardrail failed", error);
-              return Effect.succeed({ action: "pass" } as const);
-            }),
-          ),
-        );
+        if (isAskGuardrailCircuitOpen()) {
+          return Response.json({ error: "问答服务暂时不可用，请稍后再试。" }, { status: 503 });
+        }
+
+        let sessionContext = "";
+        try {
+          sessionContext = await Effect.runPromise(
+            readAskSessionGuardrailContext(parsed.success.visitorId, parsed.success.conversationId).pipe(
+              Effect.catch(() => Effect.succeed("")),
+            ),
+            { signal: request.signal },
+          );
+        } catch {
+          if (request.signal.aborted) return new Response(null, { status: 499 });
+        }
+
+        // 护栏：越狱 / 索取私密数据 / 离题。单次瞬时失败放行，连续失败熔断为 503，
+        // 避免护栏持续不可用时主模型长期无保护运行。
+        let verdict;
+        try {
+          verdict = await Effect.runPromise(
+            checkAskGuardrail(parsed.success.question, { context: sessionContext }).pipe(
+              Effect.tap(() => Effect.sync(() => recordAskGuardrailSuccess())),
+              Effect.catch((error) => {
+                console.error("Public ask guardrail failed", error);
+                const action: "pass" | "unavailable" = recordAskGuardrailFailure() ? "unavailable" : "pass";
+                return Effect.succeed({ action });
+              }),
+            ),
+            { signal: request.signal },
+          );
+        } catch (error) {
+          if (request.signal.aborted) return new Response(null, { status: 499 });
+          console.error("Public ask guardrail aborted unexpectedly", error);
+          return Response.json({ error: "问答服务暂时不可用，请稍后再试。" }, { status: 503 });
+        }
+        if (verdict.action === "unavailable") {
+          return Response.json({ error: "问答服务暂时不可用，请稍后再试。" }, { status: 503 });
+        }
         if (verdict.action === "block") {
           return Response.json({ error: guardrailMessage(verdict.reason) }, { status: 400 });
         }

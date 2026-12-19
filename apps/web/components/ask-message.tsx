@@ -50,7 +50,7 @@ export const AskMessageItem = memo(function AskMessageItem({ isStreamingPlacehol
             <div className={styles.bubbleFrame} data-align={isUser ? "end" : "start"} data-slot="bubble" data-variant={isUser ? "default" : "ghost"}>
               <div aria-live={isUser ? undefined : "polite"} className={`${styles.bubbleContent} ${isUser ? styles.userBubble : styles.assistantBubble}`} data-slot="bubble-content">
                 {!isUser
-                  ? <AskAnswer isStreaming={!message.isComplete} onContinue={onContinue} source={message.content} />
+                  ? <AskAnswer isStreaming={!message.isComplete} onContinue={onContinue} source={message.content} sources={message.citations} />
                   : message.content}
               </div>
             </div>

@@ -3,11 +3,16 @@ import { Await, createFileRoute } from "@tanstack/react-router";
 import { OpenSourceStream } from "@/components/open-source-stream";
 import { FeedPage } from "@/components/page-shell";
 import { canonicalLinks } from "@/lib/metadata";
-import { pageCacheControl } from "@/lib/page-cache";
+import { pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchOpenSourceEntries } from "@/src/functions/content";
 
 // 公开投影随部署打包进 data/curation.sqlite，页面按五分钟缓存节奏更新。
 export const Route = createFileRoute("/open-source/")({
+  server: {
+    handlers: {
+      GET: ({ request, next }) => redirectUnexpectedSearch(request) ?? next(),
+    },
+  },
   headers: () => ({ "Cache-Control": pageCacheControl(300) }),
   loader: () => ({ entries: fetchOpenSourceEntries() }),
   head: () => ({

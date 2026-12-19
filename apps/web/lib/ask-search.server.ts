@@ -12,7 +12,9 @@ type SearchDocument = AskSource & { score: number };
 
 type RankedBatch = { documents: SearchDocument[]; weight?: number };
 
-function fuseAskSearchDocuments(batches: RankedBatch[], limit = 6): SearchDocument[] {
+const DEFAULT_ASK_SEARCH_LIMIT = 6;
+
+function fuseAskSearchDocuments(batches: RankedBatch[], limit = DEFAULT_ASK_SEARCH_LIMIT): SearchDocument[] {
   const fused = new Map<string, { document: SearchDocument; matches: number; rawScore: number; score: number }>();
   for (const { documents, weight = 1 } of batches) {
     documents.forEach((document, index) => {
@@ -35,7 +37,7 @@ function fuseAskSearchDocuments(batches: RankedBatch[], limit = 6): SearchDocume
     .map(({ document, score }) => ({ ...document, score }));
 }
 
-function searchDocuments(query: string, scope: AskScope) {
+function searchDocuments(query: string, scope: AskScope, limit = DEFAULT_ASK_SEARCH_LIMIT) {
   return Effect.gen(function* () {
     const localScopes =
       scope === "all" ? (["profile", "daily", "open-source"] as const) : scope === "ai-news" ? [] : [scope];
@@ -53,7 +55,7 @@ function searchDocuments(query: string, scope: AskScope) {
           }))
         : [];
     if (aiDocuments.length > 0) batches.push({ documents: aiDocuments });
-    return fuseAskSearchDocuments(batches);
+    return fuseAskSearchDocuments(batches, limit);
   });
 }
 
@@ -62,17 +64,39 @@ function toAskSource(document: SearchDocument): AskSource {
   return source;
 }
 
-export function searchAskDocuments(query: string, scope: AskScope) {
+export function searchAskDocuments(query: string, scope: AskScope, limit = DEFAULT_ASK_SEARCH_LIMIT) {
   return Effect.gen(function* () {
-    const exactDocuments = yield* searchDocuments(query, scope);
+    const exactDocuments = yield* searchDocuments(query, scope, limit);
+    if (exactDocuments.length >= limit) return exactDocuments.slice(0, limit).map(toAskSource);
+
     const fallbackTerms = getAskSearchFallbackTerms(query);
     if (fallbackTerms.length === 0) return exactDocuments.map(toAskSource);
-    const fallbackDocuments = yield* Effect.forEach(fallbackTerms, (term) => searchDocuments(term, scope), {
-      concurrency: 4,
-    });
-    return fuseAskSearchDocuments([
-      { documents: exactDocuments, weight: 2 },
-      ...fallbackDocuments.map((documents) => ({ documents })),
-    ]).map(toAskSource);
+
+    const seenCounts = new Map<string, number>();
+    for (const document of exactDocuments) seenCounts.set(document.id, 1);
+    const hasExactMatches = exactDocuments.length > 0;
+    const fallbackBatches: RankedBatch[] = [];
+    for (const term of fallbackTerms) {
+      if (hasExactMatches) {
+        if (seenCounts.size >= limit) break;
+      } else {
+        // 精确短语零命中时，需要至少多词交叉命中才能靠 RRF 把目标文档排到前面，
+        // 避免首个高频词凑满 limit 就提前截断，漏掉真正有区分度的词。
+        let overlapped = 0;
+        for (const count of seenCounts.values()) {
+          if (count >= 2) overlapped += 1;
+        }
+        if (overlapped >= limit) break;
+      }
+      const documents = yield* searchDocuments(term, scope, limit);
+      if (documents.length === 0) continue;
+      fallbackBatches.push({ documents });
+      for (const document of documents) {
+        seenCounts.set(document.id, (seenCounts.get(document.id) ?? 0) + 1);
+      }
+    }
+
+    if (fallbackBatches.length === 0) return exactDocuments.map(toAskSource);
+    return fuseAskSearchDocuments([{ documents: exactDocuments, weight: 2 }, ...fallbackBatches], limit).map(toAskSource);
   });
 }

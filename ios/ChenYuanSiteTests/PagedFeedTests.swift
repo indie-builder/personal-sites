@@ -123,6 +123,26 @@ struct PagedFeedTests {
         #expect(!feed.state.hasMore)
     }
 
+    @Test func loadMoreUsesRawServerOffsetAfterDedup() async {
+        let offsets = Mutex<[Int]>([])
+        let feed = makeFeed { offset in
+            offsets.withLock { $0.append(offset) }
+            switch offset {
+            case 0: return FeedPage(hasMore: true, items: [Entry(id: "a"), Entry(id: "b")])
+            case 2: return FeedPage(hasMore: true, items: [Entry(id: "b"), Entry(id: "c")])
+            default: return FeedPage(hasMore: false, items: [Entry(id: "d")])
+            }
+        }
+        feed.loadInitial()
+        await waitUntil { !feed.state.initial && feed.state.items.count == 2 }
+        feed.loadMore()
+        await waitUntil { !feed.state.loadingMore && feed.state.items.count == 3 }
+        feed.loadMore()
+        await waitUntil { !feed.state.loadingMore && feed.state.items.count == 4 }
+        #expect(offsets.withLock { $0 } == [0, 2, 4])
+        #expect(feed.state.items.map { $0.id } == ["a", "b", "c", "d"])
+    }
+
     @Test func loadMoreFailureKeepsItemsAndRetryRecovers() async {
         let shouldFail = Mutex(true)
         let feed = makeFeed { offset in

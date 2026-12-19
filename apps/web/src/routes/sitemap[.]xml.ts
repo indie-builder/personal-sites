@@ -6,6 +6,7 @@ import { PUBLIC_FEED_CACHE_CONTROL } from "@/lib/paginated-route";
 import { SITE_URL } from "@/lib/site";
 
 const staticPaths = ["", "/ai-news", "/curation", "/prompts", "/design", "/douyin", "/open-source"];
+const NEGATIVE_CACHE_CONTROL = "public, s-maxage=60";
 
 const escapeXml = (value: string) =>
   value
@@ -20,8 +21,15 @@ const escapeXml = (value: string) =>
 export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
-      GET: async () => {
-        const dynamic = await Effect.runPromise(getSitemapRecords());
+      GET: async ({ request }) => {
+        const url = URL.parse(request.url);
+        if (!url || url.searchParams.size > 0) {
+          return new Response("invalid query parameters", {
+            status: 400,
+            headers: { "Cache-Control": NEGATIVE_CACHE_CONTROL },
+          });
+        }
+        const dynamic = await Effect.runPromise(getSitemapRecords(), { signal: request.signal });
         const entries: Array<{ changeFrequency: string; lastModified?: string; priority: number; url: string }> = [
           ...staticPaths.map((path, index) => ({
             changeFrequency: path === "" ? "daily" : "hourly",

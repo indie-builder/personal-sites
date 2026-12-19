@@ -4,12 +4,32 @@ import { TaggedCurationStream } from "@/components/curation-stream";
 import { FeedPage } from "@/components/page-shell";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import { canonicalLinks } from "@/lib/metadata";
-import { pageCacheControl } from "@/lib/page-cache";
+import { pageCacheControl, REDIRECT_CACHE_CONTROL } from "@/lib/page-cache";
 import { fetchPromptsPage } from "@/src/functions/content";
 
 // 提示词是每日关注里带「提示词」标签的公开子集，复用同一份策展投影与本机 SQLite；
 // 筛选状态放在 URL（tag），详情页点标签可回到同类内容。
 export const Route = createFileRoute("/prompts/")({
+  server: {
+    handlers: {
+      GET: async ({ request, next }) => {
+        const url = URL.parse(request.url);
+        if (!url || url.searchParams.size === 0) return next();
+        const entries = [...url.searchParams.entries()];
+        const rawTag = entries.find(([key]) => key === "tag")?.[1]?.trim() ?? "";
+        const { isKnownCurationTag } = await import("@/lib/curation");
+        const validTag = rawTag.length >= 1 && rawTag.length <= 40 && isKnownCurationTag(rawTag, true) ? rawTag : null;
+        if (entries.length === 1 && entries[0]?.[0] === "tag" && validTag === entries[0][1]) {
+          return next();
+        }
+        const location = validTag ? `/prompts?tag=${encodeURIComponent(validTag)}` : "/prompts";
+        return new Response(null, {
+          headers: { "Cache-Control": REDIRECT_CACHE_CONTROL, Location: location },
+          status: 308,
+        });
+      },
+    },
+  },
   validateSearch: (search: Record<string, unknown>): { tag?: string } =>
     typeof search.tag === "string" && search.tag.length > 0 && search.tag.length <= 40 ? { tag: search.tag } : {},
   loaderDeps: ({ search }) => ({ tag: search.tag ?? null }),

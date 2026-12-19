@@ -10,6 +10,10 @@ const mocks = vi.hoisted(() => ({
   uploaded: vi.fn(async (_key: string, _contents: string) => ({ error: null })),
 }));
 vi.mock("@ai-sdk/anthropic", () => ({ createAnthropic: () => mocks.model }));
+vi.mock("@/lib/ask-guardrail.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ask-guardrail.server")>()),
+  checkAskGuardrail: () => Effect.succeed({ action: "pass" as const }),
+}));
 vi.mock("@/lib/ask-limiter.server", () => ({ checkAskRateLimit: () => Effect.succeed({ allowed: true }) }));
 vi.mock("@/lib/ask-search.server", () => ({ searchAskDocuments: () => Effect.succeed([
   { id: "fixture", title: "公开来源", content: "公开资料" },

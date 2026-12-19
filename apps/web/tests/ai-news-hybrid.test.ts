@@ -1,8 +1,13 @@
 import { Effect } from "effect";
 // @vitest-environment node
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, afterEach, expect, it, vi } from "vitest";
 import { newsSearchScore, openArchive, readArchivedItem } from "@site/public-data/ai-news/archive.mjs";
 import type { AiNewsItem } from "../lib/ai-news-types";
+
+const { maybeSingleSpy, readPublicRowsMock } = vi.hoisted(() => ({
+  maybeSingleSpy: vi.fn(),
+  readPublicRowsMock: vi.fn(),
+}));
 
 vi.mock("../lib/ai-news-archive.server", () => ({ getAiNewsArchive: () => db }));
 vi.mock("../lib/supabase.server", () => ({
@@ -23,8 +28,12 @@ vi.mock("../lib/supabase.server", () => ({
       select: () => ({
         eq: (_column: string, id: string) => {
           const query = {
+            abortSignal: () => query,
             gte: () => query,
-            maybeSingle: async () => ({ data: live.find((row) => row.id === id) ?? null, error: null }),
+            maybeSingle: async () => {
+              maybeSingleSpy(id);
+              return { data: live.find((row) => row.id === id) ?? null, error: null };
+            },
           };
           return query;
         },
@@ -34,9 +43,7 @@ vi.mock("../lib/supabase.server", () => ({
 }));
 vi.mock("@site/public-data/ai-news/archive.mjs", async (original) => ({
   ...(await original<typeof import("@site/public-data/ai-news/archive.mjs")>()),
-  readPublicRows: vi.fn((_client, options) =>
-    Effect.succeed(options?.select ? live.map((row) => ({ ...row.content, selected: row.selected })) : live),
-  ),
+  readPublicRows: readPublicRowsMock,
 }));
 
 vi.mock("../lib/public-database", () => ({ getPublicDatabase: () => publicDb }));
@@ -86,15 +93,26 @@ const live = [
   content("late", "2026-09-25T00:00:00Z", "迟到模型"),
   content("corrected", "2026-09-28T00:00:00Z", "修订模型"),
 ].map((item) => ({ id: item.id, content: item, selected: false }));
+readPublicRowsMock.mockImplementation((_client: unknown, options?: { select?: string }) =>
+  Effect.succeed(options?.select ? live.map((row) => ({ ...row.content, selected: row.selected })) : live),
+);
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 afterAll(() => {
   db.close();
   publicDb.close();
 });
 
 it("merges archive and live corrections across page boundaries, details, search and sitemap", async () => {
-  const { getAiNewsPage, getAiNewsItem, searchAiNewsDocuments } = await import("../lib/ai-news");
+  const { getAiNewsPage, getAiNewsItem, resetAiNewsCacheForTests, searchAiNewsDocuments } = await import("../lib/ai-news");
   const { getSitemapRecords } = await import("../lib/discovery.server");
   const { SITE_URL } = await import("../lib/site");
+  resetAiNewsCacheForTests();
+  readPublicRowsMock.mockClear();
+  maybeSingleSpy.mockClear();
+
   const pages = await Promise.all([
     Effect.runPromise(getAiNewsPage(0, 2)),
     Effect.runPromise(getAiNewsPage(2, 2)),
@@ -133,4 +151,35 @@ it("merges archive and live corrections across page boundaries, details, search 
     { url: `${SITE_URL}/curation/curation%2Fencoded`, lastModified: null },
     { url: `${SITE_URL}/open-source/owner%2Frepo`, lastModified: "2026-09-21T00:00:00Z" },
   ]);
+});
+
+it("caches readLiveList, changedIds, and missing items within TTL and rejects out-of-range pagination", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-19T00:00:00.000Z"));
+  const { getAiNewsPage, getAiNewsItem, resetAiNewsCacheForTests, searchAiNewsDocuments } = await import("../lib/ai-news");
+  resetAiNewsCacheForTests();
+  readPublicRowsMock.mockClear();
+  maybeSingleSpy.mockClear();
+
+  await Effect.runPromise(getAiNewsPage(0, 2));
+  await Effect.runPromise(getAiNewsPage(2, 2));
+  await Effect.runPromise(searchAiNewsDocuments("历史模型"));
+  expect(readPublicRowsMock).toHaveBeenCalledTimes(1);
+
+  vi.advanceTimersByTime(45_001);
+  await Effect.runPromise(searchAiNewsDocuments("历史模型"));
+  expect(readPublicRowsMock).toHaveBeenCalledTimes(2);
+
+  // 非法 ID 直接短路，不触发 Supabase 查询；合法但不存在的 ID 在 60s 内负向缓存。
+  expect(await Effect.runPromise(getAiNewsItem("bad!id"))).toBeNull();
+  expect(maybeSingleSpy).not.toHaveBeenCalled();
+
+  expect(await Effect.runPromise(getAiNewsItem("missing-cached"))).toBeNull();
+  expect(await Effect.runPromise(getAiNewsItem("missing-cached"))).toBeNull();
+  expect(maybeSingleSpy).toHaveBeenCalledTimes(1);
+
+  await expect(Effect.runPromise(getAiNewsPage(-1, 20))).rejects.toThrow("分页参数无效。");
+  await expect(Effect.runPromise(getAiNewsPage(0, 0))).rejects.toThrow("分页参数无效。");
+  await expect(Effect.runPromise(getAiNewsPage(0, 10_000))).rejects.toThrow("分页参数无效。");
+  await expect(Effect.runPromise(getAiNewsPage(20_001, 20))).rejects.toThrow("分页参数无效。");
 });

@@ -48,7 +48,7 @@ describe("GET /api/ai-news/[id]", () => {
     expect(getAiNewsItemMock).toHaveBeenCalledWith(sampleItem.id);
   });
 
-  it("returns a JSON 404 when the id is unknown", async () => {
+  it("returns a cached JSON 404 when the id is unknown", async () => {
     getAiNewsItemMock.mockReturnValue(Effect.succeed(null));
 
     const response = await GET({
@@ -57,7 +57,25 @@ describe("GET /api/ai-news/[id]", () => {
     });
 
     expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("public, s-maxage=60");
     await expect(response.json()).resolves.toEqual({ error: "未找到这条每日动态。" });
+  });
+
+  it("rejects invalid ids and unexpected query params before hitting Supabase", async () => {
+    const badId = await GET({
+      request: new Request("http://localhost/api/ai-news/bad!id"),
+      params: { id: "bad!id" },
+    });
+    expect(badId.status).toBe(404);
+    expect(badId.headers.get("cache-control")).toBe("public, s-maxage=60");
+
+    const extraQuery = await GET({
+      request: new Request(`http://localhost/api/ai-news/${sampleItem.id}?cb=1`),
+      params: { id: sampleItem.id },
+    });
+    expect(extraQuery.status).toBe(400);
+    expect(extraQuery.headers.get("cache-control")).toBe("public, s-maxage=60");
+    expect(getAiNewsItemMock).not.toHaveBeenCalled();
   });
 
   it("reports read failures as a JSON 500", async () => {

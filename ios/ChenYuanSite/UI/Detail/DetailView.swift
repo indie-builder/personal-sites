@@ -1,5 +1,13 @@
 import SwiftUI
 
+nonisolated func safeExternalURL(_ raw: String) -> URL? {
+    guard let url = URL(string: raw),
+          let scheme = url.scheme?.lowercased(),
+          scheme == "https" || scheme == "http"
+    else { return nil }
+    return url
+}
+
 /// 详情页路由：按跳转载体分发。每日动态远程取数；策展三栏直接渲染
 /// 跳转载体里的完整条目；开源关注做轻原生详情 + 站点外链。
 struct DetailRouteView: View {
@@ -142,9 +150,9 @@ private struct AiNewsDetailBody: View {
                 DetailSection(eyebrow: "推荐理由", text: item.reason)
                 gap(SiteSpace.paragraph)
             }
-            if !item.url.isEmpty {
+            if let url = safeExternalURL(item.url) {
                 SourceCta(label: originalActionLabel(item.url), host: hostOf(item.url)) {
-                    if let url = URL(string: item.url) { openURL(url) }
+                    openURL(url)
                 }
             }
         }
@@ -183,13 +191,13 @@ private struct CurationDetailScreen: View {
                     gap(SiteSpace.paragraph)
                     Text(item.tags.map { "#\($0)" }.joined(separator: " ")).siteMetaStyle()
                 }
-                if !item.source.url.isEmpty {
+                if let url = safeExternalURL(item.source.url) {
                     gap(SiteSpace.item)
                     SourceCta(
                         label: item.source.platform == "x" ? "在 X 查看原帖" : item.source.platform == "douyin" ? "在抖音观看" : "查看原链接",
                         host: hostOf(item.source.url),
                     ) {
-                        if let url = URL(string: item.source.url) { openURL(url) }
+                        openURL(url)
                     }
                 }
                 gap(SiteSpace.section)
@@ -231,7 +239,10 @@ private struct OpenSourceDetailScreen: View {
                 gap(SiteSpace.item)
                 SourceCta(label: "在站点查看判读与仓库", host: "default-coder.lovemyrmb.cn") {
                     let slug = entry.slug.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? entry.slug
-                    openURL(SiteAPI.url("/open-source/\(slug)"))
+                    let destination = SiteAPI.url("/open-source/\(slug)")
+                    if let scheme = destination.scheme?.lowercased(), scheme == "https" || scheme == "http" {
+                        openURL(destination)
+                    }
                 }
                 gap(SiteSpace.section)
             }

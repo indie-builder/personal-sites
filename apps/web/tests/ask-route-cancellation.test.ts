@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   finished: vi.fn(),
   answer: vi.fn(),
 }));
+vi.mock("@/lib/ask-guardrail.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ask-guardrail.server")>()),
+  checkAskGuardrail: () => Effect.succeed({ action: "pass" as const }),
+}));
 vi.mock("@/lib/ask-limiter.server", () => ({ checkAskRateLimit: () => Effect.succeed({ allowed: true }) }));
 const blocked = () => Effect.tryPromise((signal) => {
   mocks.ready.resolve(signal);
@@ -23,10 +27,13 @@ vi.mock("@/lib/ask-search.server", () => ({ searchAskDocuments: () => mocks.bloc
   ? blocked()
   : Effect.succeed([{ id: "fixture", title: "公开来源" }]),
 }));
-vi.mock("@/lib/ask-session.server", () => ({ streamAskAnswer: () => {
-  mocks.answer();
-  return blocked();
-} }));
+vi.mock("@/lib/ask-session.server", () => ({
+  readAskSessionGuardrailContext: () => Effect.succeed(""),
+  streamAskAnswer: () => {
+    mocks.answer();
+    return blocked();
+  },
+}));
 
 import { Route } from "../src/routes/api/ask";
 

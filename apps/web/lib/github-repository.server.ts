@@ -1,8 +1,6 @@
-import { Cause, Data, Effect } from "effect";
+import { Cause, Data, Effect, Result, Schema } from "effect";
 import { io } from "@site/effect";
 import "@tanstack/react-start/server-only";
-
-import { Result, Schema } from "effect";
 
 import {
   githubRepositoryFileUrl,
@@ -13,7 +11,14 @@ import { getOpenSourceEntry } from "@/lib/open-source";
 
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_TREE_ENTRIES = 6_000;
-const repositorySchema = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u));
+const GITHUB_FETCH_TIMEOUT_MS = 10_000;
+const REPOSITORY_CACHE_CONTROL = "public, s-maxage=600, stale-while-revalidate=3600";
+const REPOSITORY_NEGATIVE_CACHE_CONTROL = "public, s-maxage=300";
+export const REPOSITORY_BAD_REQUEST_CACHE_CONTROL = "public, s-maxage=60";
+
+const repositorySchema = Schema.String.check(
+  Schema.isPattern(/^(?!\.{1,2}\/)[A-Za-z0-9_.-]+\/(?!\.{1,2}$)[A-Za-z0-9_.-]+$/u),
+);
 const repositoryMetadataSchema = Schema.Struct({ default_branch: Schema.String.check(Schema.isMinLength(1)) });
 const repositoryTreeSchema = Schema.Struct({
   tree: Schema.Array(
@@ -35,6 +40,15 @@ class GitHubRepositoryBrowserError extends Data.TaggedError("GitHubRepositoryBro
   }
 }
 
+const fileTooLargeError = () =>
+  new GitHubRepositoryBrowserError("文件超过 512 KB，已改为仅提供 GitHub 原文件链接。", 413);
+
+function errorCacheControl(status: number): string | undefined {
+  if (status === 404 || status === 413) return REPOSITORY_NEGATIVE_CACHE_CONTROL;
+  if (status === 400) return REPOSITORY_BAD_REQUEST_CACHE_CONTROL;
+  return undefined;
+}
+
 export function repositoryResponse(
   params: Promise<{ slug: string }>,
   read: (slug: string) => Effect.Effect<unknown, Error>,
@@ -44,13 +58,21 @@ export function repositoryResponse(
   return Effect.runPromise(
     io("route.params", () => params).pipe(Effect.flatMap(({ slug }) => read(slug))).pipe(
       Effect.map((data) =>
-        Response.json(data, { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600" } }),
+        Response.json(data, { headers: { "Cache-Control": REPOSITORY_CACHE_CONTROL } }),
       ),
       Effect.catchCause((cause) =>
         Effect.sync(() => {
           const error = Cause.squash(cause);
-          if (error instanceof GitHubRepositoryBrowserError)
-            return Response.json({ error: error.message }, { status: error.status });
+          if (error instanceof GitHubRepositoryBrowserError) {
+            const cacheControl = errorCacheControl(error.status);
+            return Response.json(
+              { error: error.message },
+              {
+                status: error.status,
+                headers: cacheControl ? { "Cache-Control": cacheControl } : undefined,
+              },
+            );
+          }
           console.error(`读取${noun}失败`, error);
           return Response.json({ error: `暂时无法读取${noun}。` }, { status: 500 });
         }),
@@ -78,14 +100,57 @@ function githubFetch(pathname: string, init: RequestInit = {}) {
       fetch(`https://api.github.com${pathname}`, {
         ...init,
         headers,
-        signal,
+        signal: init.signal ? AbortSignal.any([init.signal, signal]) : signal,
+      }),
+    ).pipe(
+      Effect.timeoutOrElse({
+        duration: GITHUB_FETCH_TIMEOUT_MS,
+        orElse: () => Effect.fail(new GitHubRepositoryBrowserError("读取 GitHub 原始仓库超时。", 502)),
       }),
     );
-    if (response.status === 404)
+    if (response.status === 404) {
+      yield* io("github.discard-404", () => response.body?.cancel() ?? Promise.resolve());
       return yield* Effect.fail(new GitHubRepositoryBrowserError("原始仓库或文件不存在。", 404));
-    if (!response.ok)
+    }
+    if (!response.ok) {
+      yield* io("github.discard-error", () => response.body?.cancel() ?? Promise.resolve());
       return yield* Effect.fail(new GitHubRepositoryBrowserError("暂时无法读取 GitHub 原始仓库。", 502));
+    }
     return response;
+  });
+}
+
+function readBoundedBytes(response: Response, maxBytes: number) {
+  return io("getGitHubRepositoryFile", async (signal) => {
+    if (!response.body) return new Uint8Array(0);
+    const reader = response.body.getReader();
+    const onAbort = () => {
+      void reader.cancel();
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(value);
+      }
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return merged;
   });
 }
 
@@ -157,11 +222,16 @@ export function getGitHubRepositoryFile(slug: string, requestedPath: string) {
         headers: { Accept: "application/vnd.github.raw" },
       },
     );
-    const bytes = new Uint8Array(yield* io("getGitHubRepositoryFile", () => response.arrayBuffer()));
-    if (bytes.byteLength > MAX_FILE_BYTES)
-      return yield* Effect.fail(
-        new GitHubRepositoryBrowserError("文件超过 512 KB，已改为仅提供 GitHub 原文件链接。", 413),
-      );
+    const contentLengthHeader = response.headers.get("content-length");
+    if (contentLengthHeader !== null) {
+      const contentLength = Number(contentLengthHeader.trim());
+      if (Number.isFinite(contentLength) && contentLength > MAX_FILE_BYTES) {
+        yield* io("github.file.cancel-oversized", () => response.body?.cancel() ?? Promise.resolve());
+        return yield* Effect.fail(fileTooLargeError());
+      }
+    }
+    const bytes = yield* readBoundedBytes(response, MAX_FILE_BYTES);
+    if (!bytes) return yield* Effect.fail(fileTooLargeError());
     const binary = bytes.includes(0);
 
     return {

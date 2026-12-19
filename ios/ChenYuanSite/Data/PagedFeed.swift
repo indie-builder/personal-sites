@@ -22,6 +22,7 @@ final class PagedFeed<Value> {
     private let idOf: @Sendable (Value) -> String
     private let fetch: @Sendable (Int) async throws -> FeedPage<Value>
     private var started = false
+    private var nextOffset = 0
     private var task: Task<Void, Never>?
 
     init(idOf: @escaping @Sendable (Value) -> String, fetch: @escaping @Sendable (Int) async throws -> FeedPage<Value>) {
@@ -56,7 +57,7 @@ final class PagedFeed<Value> {
             loadInitial()
             return
         }
-        request(offset: current.items.count, append: true)
+        request(offset: nextOffset, append: true)
     }
 
     func retry() {
@@ -82,18 +83,19 @@ final class PagedFeed<Value> {
             defer { self.task = nil }
             do {
                 let page = try await fetch(offset)
-                apply(page: page, append: append)
+                apply(page: page, offset: offset, append: append)
             } catch {
                 fail()
             }
         }
     }
 
-    private func apply(page: FeedPage<Value>, append: Bool) {
+    private func apply(page: FeedPage<Value>, offset: Int, append: Bool) {
         let merged = append ? state.items + page.items : page.items
-        // 与站点一致：客户端按 id 去重，取整造成的重复条目直接丢弃。
+        // 与站点一致：客户端按 id 去重，游标按服务端返回条数推进，避免实时更新导致非步长 offset。
         var seen = Set<String>(minimumCapacity: merged.count)
         let deduped = merged.filter { seen.insert(idOf($0)).inserted }
+        nextOffset = offset + page.items.count
         state = FeedState(items: deduped, hasMore: page.hasMore, initial: false)
     }
 

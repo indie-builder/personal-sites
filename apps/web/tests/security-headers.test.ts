@@ -7,8 +7,22 @@ import { SECURITY_HEADERS, STATIC_IMAGE_CACHE_CONTROL } from "@/lib/security-hea
 describe("security headers", () => {
   it("applies browser hardening headers to every route", () => {
     expect(SECURITY_HEADERS).toEqual({
+      "Content-Security-Policy": [
+        "default-src 'self'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: https:",
+        "media-src 'self'",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+      ].join("; "),
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), browsing-topics=()",
       "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
     });

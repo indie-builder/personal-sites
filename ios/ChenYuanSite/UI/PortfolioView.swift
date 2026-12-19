@@ -155,7 +155,7 @@ struct PortfolioToolsView: View {
                             Text(category.name).font(SiteText.title).foregroundStyle(SiteTheme.ink)
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible(), spacing: 20)], spacing: 6) {
                             ForEach(Array(category.tools.enumerated()), id: \.offset) { _, tool in
-                                if let url = URL(string: tool.url) {
+                                if let url = safeExternalURL(tool.url) {
                                     Button { openURL(url) } label: {
                                         HStack(spacing: 10) {
                                             if !tool.icon.isEmpty {
@@ -203,7 +203,7 @@ struct PortfolioSiteView: View {
                             .background(SiteTheme.line.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
                         Text("一份持续更新的个人工程档案。").font(SiteText.pageTitle).foregroundStyle(SiteTheme.ink)
                         Text(site.description).siteBodyStyle(SiteTheme.muted)
-                        if let url = URL(string: site.website) {
+                        if let url = safeExternalURL(site.website) {
                             SourceCta(label: "打开网站", host: hostOf(site.website)) { openURL(url) }
                         }
                     }.padding(SiteSpace.page)

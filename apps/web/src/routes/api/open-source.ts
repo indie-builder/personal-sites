@@ -12,7 +12,6 @@ export const Route = createFileRoute("/api/open-source")({
       GET: ({ request }) =>
         createPaginatedFeedRoute({
           label: "开源关注",
-          maxLimit: 50,
           pageStep: OPEN_SOURCE_PAGE_SIZE,
           readPage: getOpenSourcePage,
         })(request),

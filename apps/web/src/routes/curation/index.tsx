@@ -4,12 +4,17 @@ import { TaggedCurationStream } from "@/components/curation-stream";
 import { FeedPage } from "@/components/page-shell";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import { canonicalLinks } from "@/lib/metadata";
-import { pageCacheControl } from "@/lib/page-cache";
+import { pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchCurationFeed } from "@/src/functions/content";
 
 // 策展投影随部署打包进 data/curation.sqlite，本页读本地库；
 // 缓存只对页面外壳有意义，内容更新以重新部署为准。
 export const Route = createFileRoute("/curation/")({
+  server: {
+    handlers: {
+      GET: ({ request, next }) => redirectUnexpectedSearch(request) ?? next(),
+    },
+  },
   headers: () => ({ "Cache-Control": pageCacheControl(300) }),
   loader: () => ({ feed: fetchCurationFeed({ data: { limit: CURATION_PAGE_SIZE, offset: 0 } }) }),
   head: () => ({

@@ -5,13 +5,27 @@ import { OpenSourceDocumentTabs } from "@/components/open-source-document-tabs";
 import { DetailLoadingChrome, DetailPage, DetailTopbar, LoadingDocument } from "@/components/page-shell";
 import styles from "@/components/open-source.module.css";
 import { canonicalLinks, entryShareMeta } from "@/lib/metadata";
-import { pageCacheControl } from "@/lib/page-cache";
+import { isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchOpenSourceEntry } from "@/src/functions/content";
 
 // 与 /curation/$id 一致：首次访问按需生成，随后五分钟内复用页面结果。
 export const Route = createFileRoute("/open-source/$slug")({
+  server: {
+    handlers: {
+      GET: async ({ params, request, next }) => {
+        const redirect = redirectUnexpectedSearch(request);
+        if (redirect) return redirect;
+        if (!isValidContentId(params.slug)) {
+          const { setResponseHeader } = await import("@tanstack/react-start/server");
+          setResponseHeader("Cache-Control", NEGATIVE_CACHE_CONTROL);
+        }
+        return next();
+      },
+    },
+  },
   headers: () => ({ "Cache-Control": pageCacheControl(300) }),
   loader: async ({ params }) => {
+    if (!isValidContentId(params.slug)) throw notFound();
     const entry = await fetchOpenSourceEntry({ data: { slug: params.slug } });
     if (!entry) throw notFound();
     return { entry };

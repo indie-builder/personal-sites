@@ -1,12 +1,12 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { attempt, io } from "@site/effect";
 import "@tanstack/react-start/server-only";
 
-import { Schema } from "effect";
-
 import { AI_NEWS_PAGE_SIZE, aiNewsItemContentSchema, aiNewsListRowSchema } from "@/lib/ai-news-types";
-import { getPublicSupabaseClient } from "@/lib/supabase.server";
+import type { AiNewsListItem } from "@/lib/ai-news-types";
 import { getAiNewsArchive } from "@/lib/ai-news-archive.server";
+import { AI_NEWS_MAX_OFFSET, isValidContentId } from "@/lib/page-cache";
+import { getPublicSupabaseClient } from "@/lib/supabase.server";
 import {
   archiveMetadata,
   compareNews,
@@ -15,6 +15,59 @@ import {
   readPublicRows,
   searchArchivedItems,
 } from "@site/public-data/ai-news/archive.mjs";
+
+const AI_NEWS_INTERNAL_MAX_LIMIT = 2_500;
+const LIVE_CACHE_TTL_MS = 45_000;
+const MISSING_ITEM_TTL_MS = 60_000;
+const MAX_MISSING_ITEM_CACHE_SIZE = 500;
+
+type ArchiveMetadataValue = ReturnType<typeof archiveMetadata>;
+type ArchiveCache = {
+  changedIds?: { expiresAt: number; value: string[] };
+  liveList?: { expiresAt: number; value: AiNewsListItem[] };
+  metadata?: { value: ArchiveMetadataValue };
+  missingItems: Map<string, number>;
+};
+
+let aiNewsArchiveCaches = new WeakMap<object, ArchiveCache>();
+
+export function resetAiNewsCacheForTests() {
+  aiNewsArchiveCaches = new WeakMap();
+}
+
+function getArchiveCache(archive: object): ArchiveCache {
+  let cache = aiNewsArchiveCaches.get(archive);
+  if (!cache) {
+    cache = { missingItems: new Map() };
+    aiNewsArchiveCaches.set(archive, cache);
+  }
+  return cache;
+}
+
+function readCachedArchiveMetadata(archive: ReturnType<typeof getAiNewsArchive>) {
+  const cache = getArchiveCache(archive);
+  if (cache.metadata) return cache.metadata.value;
+  const value = archiveMetadata(archive);
+  cache.metadata = { value };
+  return value;
+}
+
+function hasCachedMissingItem(cache: ArchiveCache, id: string, now: number) {
+  const expiresAt = cache.missingItems.get(id);
+  if (expiresAt === undefined) return false;
+  if (expiresAt > now) return true;
+  cache.missingItems.delete(id);
+  return false;
+}
+
+function recordMissingItem(cache: ArchiveCache, id: string, now: number) {
+  cache.missingItems.delete(id);
+  cache.missingItems.set(id, now + MISSING_ITEM_TTL_MS);
+  if (cache.missingItems.size > MAX_MISSING_ITEM_CACHE_SIZE) {
+    const oldestKey = cache.missingItems.keys().next().value;
+    if (oldestKey !== undefined) cache.missingItems.delete(oldestKey);
+  }
+}
 
 function getPublicAiNewsClient() {
   return getPublicSupabaseClient("每日动态增量需要 Supabase 公开投影。");
@@ -28,14 +81,53 @@ const listSelect =
 // ponytail: merge the small live window in memory; use a server-side cursor if its volume becomes large.
 function readLiveList() {
   return Effect.gen(function* () {
+    const archive = yield* attempt("ai-news.archive", getAiNewsArchive);
+    const cache = getArchiveCache(archive);
+    const now = Date.now();
+    if (cache.liveList && cache.liveList.expiresAt > now) return cache.liveList.value;
+
     const client = yield* attempt("ai-news.client", getPublicAiNewsClient);
-    const metadata = yield* attempt("ai-news.archive", () => archiveMetadata(getAiNewsArchive()));
+    const metadata = yield* attempt("ai-news.metadata", () => readCachedArchiveMetadata(archive));
     const rows = yield* readPublicRows(client, { select: listSelect, changedSince: metadata });
-    return yield* Schema.decodeUnknownEffect(Schema.Array(aiNewsListRowSchema).pipe(Schema.mutable))(rows);
+    const decoded = yield* Schema.decodeUnknownEffect(Schema.Array(aiNewsListRowSchema).pipe(Schema.mutable))(rows);
+    const expiresAt = now + LIVE_CACHE_TTL_MS;
+    cache.liveList = { expiresAt, value: decoded };
+    cache.changedIds = { expiresAt, value: decoded.map((item) => item.id) };
+    return decoded;
+  });
+}
+
+function readChangedIds(
+  archive: ReturnType<typeof getAiNewsArchive>,
+  client: ReturnType<typeof getPublicAiNewsClient>,
+) {
+  return Effect.gen(function* () {
+    const cache = getArchiveCache(archive);
+    const now = Date.now();
+    if (cache.liveList && cache.liveList.expiresAt > now) return cache.liveList.value.map((item) => item.id);
+    if (cache.changedIds && cache.changedIds.expiresAt > now) return cache.changedIds.value;
+
+    const metadata = yield* attempt("ai-news.metadata", () => readCachedArchiveMetadata(archive));
+    const changedRows = yield* readPublicRows(client, { select: "id", changedSince: metadata });
+    const ids = (yield* Schema.decodeUnknownEffect(
+      Schema.Array(Schema.Struct({ id: Schema.String })).pipe(Schema.mutable),
+    )(changedRows)).map((row) => row.id);
+    cache.changedIds = { expiresAt: now + LIVE_CACHE_TTL_MS, value: ids };
+    return ids;
   });
 }
 
 export function getAiNewsPage(offset = 0, limit = AI_NEWS_PAGE_SIZE) {
+  if (
+    !Number.isSafeInteger(offset)
+    || offset < 0
+    || offset > AI_NEWS_MAX_OFFSET
+    || !Number.isSafeInteger(limit)
+    || limit < 1
+    || limit > AI_NEWS_INTERNAL_MAX_LIMIT
+  ) {
+    return Effect.fail(new Error("分页参数无效。"));
+  }
   return Effect.gen(function* () {
     const live = yield* readLiveList();
     // At most live.length rows can precede an archived row; skip the guaranteed prefix in SQLite.
@@ -58,16 +150,24 @@ export function getAiNewsPage(offset = 0, limit = AI_NEWS_PAGE_SIZE) {
 }
 
 export function getAiNewsItem(id: string) {
+  if (!isValidContentId(id)) return Effect.succeed(null);
   return Effect.gen(function* () {
     const archive = yield* attempt("ai-news.archive", getAiNewsArchive);
+    const cache = getArchiveCache(archive);
+    const now = Date.now();
+    if (hasCachedMissingItem(cache, id, now)) return null;
+
     const archived = yield* attempt("ai-news.item", () => readArchivedItem(archive, id));
-    const metadata = yield* attempt("ai-news.metadata", () => archiveMetadata(archive));
+    const metadata = yield* attempt("ai-news.metadata", () => readCachedArchiveMetadata(archive));
     const client = yield* attempt("ai-news.client", getPublicAiNewsClient);
     let query = client.from("ai_news_public_items").select("content,selected").eq("id", id);
     if (archived && metadata) query = query.gte("synced_at", metadata.capturedAt);
-    const { data, error } = yield* io("ai-news.detail", () => query.maybeSingle());
+    const { data, error } = yield* io("ai-news.detail", (signal) => query.abortSignal(signal).maybeSingle());
     if (error) return yield* Effect.fail(new Error(`读取 Supabase 每日动态详情失败：${error.message}`));
-    if (!data) return archived;
+    if (!data) {
+      if (!archived) recordMissingItem(cache, id, now);
+      return archived;
+    }
     const row = yield* Schema.decodeUnknownEffect(aiNewsRowSchema)(data);
     return { ...row.content, selected: row.selected };
   });
@@ -87,17 +187,14 @@ export function searchAiNewsDocuments(query: string, limit = 6) {
     if (!query.trim()) return [];
     const archive = yield* attempt("ai-news.archive", getAiNewsArchive);
     const client = yield* attempt("ai-news.client", getPublicAiNewsClient);
-    const [changedRows, { data, error }] = yield* Effect.all(
+    const [changedIds, { data, error }] = yield* Effect.all(
       [
-        readPublicRows(client, { select: "id", changedSince: archiveMetadata(archive) }),
+        readChangedIds(archive, client),
         io("ai-news.search", () => client.rpc("search_ai_news_public_items", { p_query: query, p_limit: limit })),
       ],
       { concurrency: 2 },
     );
     if (error) return yield* Effect.fail(new Error(`检索 Supabase 每日动态失败：${error.message}`));
-    const changedIds = (yield* Schema.decodeUnknownEffect(
-      Schema.Array(Schema.Struct({ id: Schema.String })).pipe(Schema.mutable),
-    )(changedRows)).map((row) => row.id);
     const archived = yield* attempt("ai-news.searchArchive", () =>
       searchArchivedItems(archive, query, limit, changedIds),
     );

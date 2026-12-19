@@ -4,11 +4,16 @@ import { AiNewsStream } from "@/components/ai-news-stream";
 import { FeedPage } from "@/components/page-shell";
 import { AI_NEWS_PAGE_SIZE } from "@/lib/ai-news-types";
 import { canonicalLinks } from "@/lib/metadata";
-import { pageCacheControl } from "@/lib/page-cache";
+import { pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchAiNewsPage } from "@/src/functions/content";
 
 // 缓存 60 秒，过期后由下一次请求触发后台合并 SQLite 历史与 Supabase 增量。
 export const Route = createFileRoute("/ai-news/")({
+  server: {
+    handlers: {
+      GET: ({ request, next }) => redirectUnexpectedSearch(request) ?? next(),
+    },
+  },
   headers: () => ({ "Cache-Control": pageCacheControl(60) }),
   loader: () => ({ feed: fetchAiNewsPage({ data: { limit: AI_NEWS_PAGE_SIZE, offset: 0 } }) }),
   head: () => ({

@@ -30,6 +30,7 @@ class PagedFeed<T>(
     val state: StateFlow<FeedState<T>> = _state.asStateFlow()
 
     private var started = false
+    private var nextOffset = 0L
 
     fun loadInitial() {
         if (started) return
@@ -52,7 +53,7 @@ class PagedFeed<T>(
             loadInitial()
             return
         }
-        request(offset = current.items.size.toLong(), append = true)
+        request(offset = nextOffset, append = true)
     }
 
     fun retry() {
@@ -81,9 +82,10 @@ class PagedFeed<T>(
             result.fold(
                 onSuccess = { page ->
                     val merged = if (append) current.items + page.items else page.items
-                    // 与站点一致：客户端按 id 去重，取整造成的重复条目直接丢弃。
+                    // 与站点一致：客户端按 id 去重，游标按服务端返回条数推进，避免实时更新导致非步长 offset。
                     val seen = HashSet<String>(merged.size)
                     val deduped = merged.filter { seen.add(idOf(it)) }
+                    nextOffset = offset + page.items.size
                     _state.value = FeedState(
                         items = deduped,
                         hasMore = page.hasMore,

@@ -63,8 +63,20 @@ describe("curation topic filters", () => {
 
   it("handles unknown tags as empty and validates untrusted input", async () => {
     expect(await Effect.runPromise(getCurationPage(0, 20, "' OR 1=1 --"))).toEqual({ hasMore: false, items: [] });
-    for (const query of ["tag=", `tag=${"a".repeat(41)}`, "offset=-1", "tag=%E6%8F%90%E7%A4%BA%E8%AF%8D&limit=51"]) {
-      expect((await GET({ request: new Request(`http://localhost/api/curation?${query}`) })).status).toBe(400);
+    await expect(Effect.runPromise(getCurationPage(0, -2))).rejects.toThrow("分页参数无效。");
+    await expect(Effect.runPromise(getCurationPage(-1, 20))).rejects.toThrow("分页参数无效。");
+    for (const query of [
+      "tag=",
+      `tag=${"a".repeat(41)}`,
+      "tag=nonexistent-random-tag",
+      "tag=%E6%8F%90%E7%A4%BA%E8%AF%8D&cb=1",
+      "offset=-1",
+      "offset=7",
+      "tag=%E6%8F%90%E7%A4%BA%E8%AF%8D&limit=51",
+    ]) {
+      const response = await GET({ request: new Request(`http://localhost/api/curation?${query}`) });
+      expect(response.status, query).toBe(400);
+      expect(response.headers.get("cache-control"), query).toBe("public, s-maxage=60");
     }
   });
 });

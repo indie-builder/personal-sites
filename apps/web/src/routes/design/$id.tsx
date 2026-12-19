@@ -2,7 +2,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { DesignEntryLoading } from "@/components/curation-entry-loading";
 import { buildCurationEntryHead, CurationEntryView } from "@/components/curation-entry";
-import { pageCacheControl } from "@/lib/page-cache";
+import { isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchCurationEntry } from "@/src/functions/content";
 
 // 迁移前本路由禁止 loading.tsx：设计板块会为 design 状态非 include 的条目抛出
@@ -10,8 +10,22 @@ import { fetchCurationEntry } from "@/src/functions/content";
 // 完整求值，notFound 一定发生在响应头写出之前，加载占位（pendingComponent）与
 // 真实 404 不再互斥；e2e/curation-isr.spec.ts 守护此契约。
 export const Route = createFileRoute("/design/$id")({
+  server: {
+    handlers: {
+      GET: async ({ params, request, next }) => {
+        const redirect = redirectUnexpectedSearch(request);
+        if (redirect) return redirect;
+        if (!isValidContentId(params.id)) {
+          const { setResponseHeader } = await import("@tanstack/react-start/server");
+          setResponseHeader("Cache-Control", NEGATIVE_CACHE_CONTROL);
+        }
+        return next();
+      },
+    },
+  },
   headers: () => ({ "Cache-Control": pageCacheControl(300) }),
   loader: async ({ params }) => {
+    if (!isValidContentId(params.id)) throw notFound();
     const entry = await fetchCurationEntry({ data: { context: "design", id: params.id } });
     if (!entry) throw notFound();
     return { entry };

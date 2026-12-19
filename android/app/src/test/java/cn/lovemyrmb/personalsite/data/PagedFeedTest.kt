@@ -51,6 +51,27 @@ class PagedFeedTest {
     }
 
     @Test
+    fun loadMoreAdvancesRawOffsetEvenWhenDedupDropsItems() = runTest {
+        val requested = mutableListOf<Long>()
+        val feed = PagedFeed(this, idOf = Row::id) { offset ->
+            requested.add(offset)
+            when (offset) {
+                0L -> FeedPage(true, listOf(Row("1"), Row("2")))
+                2L -> FeedPage(true, listOf(Row("2"), Row("3")))
+                else -> FeedPage(false, listOf(Row("4")))
+            }
+        }
+        feed.loadInitial()
+        advanceUntilIdle()
+        feed.loadMore()
+        advanceUntilIdle()
+        feed.loadMore()
+        advanceUntilIdle()
+        assertEquals(listOf("1", "2", "3", "4"), feed.state.value.items.map(Row::id))
+        assertEquals(listOf(0L, 2L, 4L), requested)
+    }
+
+    @Test
     fun refreshDuringInFlightRefreshIsIgnored() = runTest {
         var fetches = 0
         val feed = PagedFeed(this, idOf = Row::id) {

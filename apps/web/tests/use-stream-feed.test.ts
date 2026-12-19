@@ -1,7 +1,8 @@
+import { act, renderHook } from "@testing-library/react";
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { requestStreamPage } from "../components/use-stream-feed";
+import { requestStreamPage, useStreamFeed } from "../components/use-stream-feed";
 
 type TestItem = { id: string };
 
@@ -98,5 +99,64 @@ describe("requestStreamPage", () => {
     const result = await Effect.runPromise(requestStreamPage<TestItem>("/api/curation?offset=20&limit=20", FALLBACK));
 
     expect(result).toBe(expected);
+  });
+});
+
+describe("useStreamFeed pagination cursor", () => {
+  const noopSnapshot = {
+    read: () => null,
+    to: (state: object) => state,
+    write: () => {},
+  };
+
+  it("advances a step-aligned raw offset even when live-feed deduplication shrinks items.length, and preserves offset on retry", async () => {
+    const requestedUrls: string[] = [];
+    const responses = [
+      // Page 2 overlaps item "2" with page 1 -> deduplicated items.length becomes 3, not 4.
+      () => jsonResponse({ hasMore: true, items: [{ id: "2" }, { id: "3" }] }),
+      // Page 3 fails once -> retry must keep offset=4.
+      () => new Response("upstream error", { status: 500 }),
+      // Retry succeeds at offset=4.
+      () => jsonResponse({ hasMore: false, items: [{ id: "4" }, { id: "5" }] }),
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        requestedUrls.push(String(input));
+        return responses.shift()!();
+      }),
+    );
+
+    const { result } = renderHook(() =>
+      useStreamFeed<TestItem>({
+        apiPath: "/api/ai-news",
+        initialHasMore: true,
+        initialItems: [{ id: "1" }, { id: "2" }],
+        loadErrorMessage: FALLBACK,
+        pageSize: 2,
+        snapshot: noopSnapshot,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(result.current.items.map((item) => item.id)).toEqual(["1", "2", "3"]);
+
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(result.current.loadError).toBe(FALLBACK);
+
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(result.current.items.map((item) => item.id)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(result.current.hasMore).toBe(false);
+    expect(requestedUrls).toEqual([
+      "/api/ai-news?offset=2&limit=2",
+      "/api/ai-news?offset=4&limit=2",
+      "/api/ai-news?offset=4&limit=2",
+    ]);
   });
 });

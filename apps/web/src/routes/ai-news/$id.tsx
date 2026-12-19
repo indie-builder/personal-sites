@@ -11,14 +11,28 @@ import { DetailPage, DetailTopbar } from "@/components/page-shell";import {
   getAiNewsUrlHost,
 } from "@/lib/ai-news-types";
 import { canonicalLinks, entryShareMeta } from "@/lib/metadata";
-import { pageCacheControl } from "@/lib/page-cache";
+import { isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchAiNewsItem } from "@/src/functions/content";
 
 // 条目发布后基本不可变：缓存 5 分钟（与上游同步频率一致）。
 // 唯一依赖当前时间的是相对时间展示，已移到客户端（AiNewsRelativeTime）。
 export const Route = createFileRoute("/ai-news/$id")({
+  server: {
+    handlers: {
+      GET: async ({ params, request, next }) => {
+        const redirect = redirectUnexpectedSearch(request);
+        if (redirect) return redirect;
+        if (!isValidContentId(params.id)) {
+          const { setResponseHeader } = await import("@tanstack/react-start/server");
+          setResponseHeader("Cache-Control", NEGATIVE_CACHE_CONTROL);
+        }
+        return next();
+      },
+    },
+  },
   headers: () => ({ "Cache-Control": pageCacheControl(300) }),
   loader: async ({ params }) => {
+    if (!isValidContentId(params.id)) throw notFound();
     const item = await fetchAiNewsItem({ data: { id: params.id } });
     if (!item) throw notFound();
     return { item };

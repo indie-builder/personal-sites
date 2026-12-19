@@ -2,15 +2,34 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Effect } from "effect";
 
 import { getAiNewsItem } from "@/lib/ai-news";
+import { isValidContentId, NEGATIVE_CACHE_CONTROL } from "@/lib/page-cache";
 import { PUBLIC_FEED_CACHE_CONTROL } from "@/lib/paginated-route";
 
 export const Route = createFileRoute("/api/ai-news/$id")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
+        const url = URL.parse(request.url);
+        if (!url || url.searchParams.size > 0) {
+          return Response.json(
+            { error: "不支持的查询参数。" },
+            { headers: { "Cache-Control": NEGATIVE_CACHE_CONTROL }, status: 400 },
+          );
+        }
+        if (!isValidContentId(params.id)) {
+          return Response.json(
+            { error: "未找到这条每日动态。" },
+            { headers: { "Cache-Control": NEGATIVE_CACHE_CONTROL }, status: 404 },
+          );
+        }
         try {
-          const item = await Effect.runPromise(getAiNewsItem(params.id));
-          if (!item) return Response.json({ error: "未找到这条每日动态。" }, { status: 404 });
+          const item = await Effect.runPromise(getAiNewsItem(params.id), { signal: request.signal });
+          if (!item) {
+            return Response.json(
+              { error: "未找到这条每日动态。" },
+              { headers: { "Cache-Control": NEGATIVE_CACHE_CONTROL }, status: 404 },
+            );
+          }
           return Response.json({ item }, { headers: { "Cache-Control": PUBLIC_FEED_CACHE_CONTROL } });
         } catch (error) {
           console.error("读取每日动态详情失败", error);

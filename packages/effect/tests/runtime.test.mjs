@@ -56,7 +56,17 @@ test("timeout aborts I/O and runs scoped cleanup exactly once", async () => {
 
 test("public URL and timestamp constraints survive the schema migration", () => {
   assert.equal(Schema.decodeUnknownSync(UrlString)("https://example.com/a"), "https://example.com/a");
-  assert.throws(() => Schema.decodeUnknownSync(UrlString)("not-a-url"));
+  assert.equal(Schema.decodeUnknownSync(UrlString)("http://example.com/a"), "http://example.com/a");
+  for (const invalid of [
+    "not-a-url",
+    "javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "file:///etc/passwd",
+    "intent://example.com/#Intent;end",
+    "mailto:user@example.com",
+  ]) {
+    assert.throws(() => Schema.decodeUnknownSync(UrlString)(invalid));
+  }
   assert.equal(Schema.decodeUnknownSync(DateTimeString)("2026-09-30T12:00:00+08:00"), "2026-09-30T12:00:00+08:00");
   for (const value of ["2026-02-30T12:00:00Z", "2026-09-30", "2026-09-30T25:00:00Z", "2026-09-30T12:00:00+08:00"]) {
     assert.throws(() => Schema.decodeUnknownSync(UtcDateTimeString)(value));

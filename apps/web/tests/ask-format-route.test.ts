@@ -3,12 +3,19 @@ import { Effect } from "effect";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ answer: vi.fn(), sources: [] as unknown[] }));
+vi.mock("@/lib/ask-guardrail.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ask-guardrail.server")>()),
+  checkAskGuardrail: () => Effect.succeed({ action: "pass" as const }),
+}));
 vi.mock("@/lib/ask-limiter.server", () => ({ checkAskRateLimit: () => Effect.succeed({ allowed: true }) }));
 vi.mock("@/lib/ask-search.server", () => ({ searchAskDocuments: () => Effect.succeed(mocks.sources) }));
-vi.mock("@/lib/ask-session.server", () => ({ streamAskAnswer: (options: { onText: (text: string) => void; format?: string }) => Effect.sync(() => {
-  mocks.answer(options.format);
-  options.onText(options.format === "openui" ? 'root = Stack([TextContent("回答")])' : "回答");
-}) }));
+vi.mock("@/lib/ask-session.server", () => ({
+  readAskSessionGuardrailContext: () => Effect.succeed(""),
+  streamAskAnswer: (options: { onText: (text: string) => void; format?: string }) => Effect.sync(() => {
+    mocks.answer(options.format);
+    options.onText(options.format === "openui" ? 'root = Stack([TextContent("回答")])' : "回答");
+  }),
+}));
 
 import { Route } from "../src/routes/api/ask";
 

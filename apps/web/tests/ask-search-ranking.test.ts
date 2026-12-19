@@ -47,4 +47,31 @@ describe("searchAskDocuments ranking", () => {
     const results = await Effect.runPromise(searchAskDocuments("?", "all"));
     expect(results.map(({ id }) => id)).toEqual(["remoteFirst", "localFirst", "remoteSecond", "localSecond"]);
   });
+
+  it("skips fallback queries once exact retrieval already reaches the limit", async () => {
+    vi.mocked(searchLocalAskDocuments).mockImplementation((query) =>
+      query === "alpha beta gamma delta"
+        ? Array.from({ length: 6 }, (_, index) => document(`exact-${index}`))
+        : [document("unexpected-fallback")],
+    );
+
+    const results = await Effect.runPromise(searchAskDocuments("alpha beta gamma delta", "daily"));
+    expect(results).toHaveLength(6);
+    expect(searchLocalAskDocuments).toHaveBeenCalledTimes(1);
+    expect(searchLocalAskDocuments).toHaveBeenCalledWith("alpha beta gamma delta", "daily");
+  });
+
+  it("stops fallback retrieval early once enough distinct documents are found", async () => {
+    vi.mocked(searchLocalAskDocuments).mockImplementation((query) => {
+      if (query === "alpha beta gamma delta") return [document("exact-1"), document("exact-2")];
+      if (query === "alpha") return [document("fb-1"), document("fb-2"), document("fb-3"), document("fb-4")];
+      return [document(`later-${query}`)];
+    });
+
+    const results = await Effect.runPromise(searchAskDocuments("alpha beta gamma delta", "daily"));
+    expect(results).toHaveLength(6);
+    expect(searchLocalAskDocuments).toHaveBeenCalledTimes(2);
+    expect(searchLocalAskDocuments).toHaveBeenNthCalledWith(1, "alpha beta gamma delta", "daily");
+    expect(searchLocalAskDocuments).toHaveBeenNthCalledWith(2, "alpha", "daily");
+  });
 });

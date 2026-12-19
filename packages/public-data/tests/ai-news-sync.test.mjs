@@ -129,8 +129,11 @@ describe("ai news sync", () => {
     });
   });
 
-  it("drops items without an original link or title from the public projection", () => {
+  it("drops items without a valid http(s) original link or title from the public projection", () => {
     assert.equal(toPublicAiNewsItem({ ...upstreamItem, links: {} }), null);
+    assert.equal(toPublicAiNewsItem({ ...upstreamItem, links: { original: "javascript:alert(1)" } }), null);
+    assert.equal(toPublicAiNewsItem({ ...upstreamItem, links: { original: "data:text/html,hi" } }), null);
+    assert.equal(toPublicAiNewsItem({ ...upstreamItem, links: { original: "file:///etc/passwd" } }), null);
     assert.equal(toPublicAiNewsItem({ ...upstreamItem, title: "" }), null);
     assert.equal(toPublicAiNewsItem(null), null);
   });
@@ -213,6 +216,13 @@ describe("ai news sync", () => {
     const feed = await Effect.runPromise(fetchFeed("selected", { etag: 'W/"old"', fetchImpl }));
     assert.deepEqual(feed, { changed: false, items: [] });
     assert.deepEqual(seen, ['W/"old"']);
+  });
+
+  it("fetchFeed rejects oversized upstream page responses", async () => {
+    const fetchImpl = async () =>
+      new Response("{}", { headers: { "content-length": String(10 * 1024 * 1024) }, status: 200 });
+    const exit = await Effect.runPromiseExit(fetchFeed("all", { fetchImpl }));
+    assert.equal(exit._tag, "Failure");
   });
 
   it("strips leftover emoji from upstream copy in the public projection", () => {

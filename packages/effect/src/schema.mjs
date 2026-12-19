@@ -1,7 +1,13 @@
 import { Schema } from "effect";
 
+function isHttpUrl(value) {
+  if (!URL.canParse(value)) return false;
+  const { protocol } = new URL(value);
+  return protocol === "http:" || protocol === "https:";
+}
+
 export const UrlString = Schema.String.pipe(
-  Schema.check(Schema.makeFilter((value) => URL.canParse(value), { message: "Invalid URL" })),
+  Schema.check(Schema.makeFilter(isHttpUrl, { message: "Invalid HTTP(S) URL" })),
 );
 
 function validDate(value) {

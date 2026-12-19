@@ -5,6 +5,8 @@ import { getFeedItems } from "@/lib/discovery.server";
 import { PUBLIC_FEED_CACHE_CONTROL } from "@/lib/paginated-route";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
+const NEGATIVE_CACHE_CONTROL = "public, s-maxage=60";
+
 const escapeXml = (value: string) =>
   value
     .replaceAll("&", "&amp;")
@@ -16,22 +18,29 @@ const escapeXml = (value: string) =>
 export const Route = createFileRoute("/feed.xml")({
   server: {
     handlers: {
-      GET: async () => {
-        const items = await Effect.runPromise(getFeedItems());
+      GET: async ({ request }) => {
+        const url = URL.parse(request.url);
+        if (!url || url.searchParams.size > 0) {
+          return new Response("invalid query parameters", {
+            status: 400,
+            headers: { "Cache-Control": NEGATIVE_CACHE_CONTROL },
+          });
+        }
+        const items = await Effect.runPromise(getFeedItems(), { signal: request.signal });
         const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>${escapeXml(SITE_NAME)}</title>
-    <link>${SITE_URL}</link>
+    <link>${escapeXml(SITE_URL)}</link>
     <description>陈远持续更新的 Agent 工程动态、策展与开源关注。</description>
     <language>zh-CN</language>
-    <atom:link href="${SITE_URL}/feed.xml" rel="self" type="application/rss+xml" />
+    <atom:link href="${escapeXml(`${SITE_URL}/feed.xml`)}" rel="self" type="application/rss+xml" />
 ${items
   .map(
     (item) => `    <item>
       <title>${escapeXml(item.title)}</title>
-      <link>${item.url}</link>
-      <guid isPermaLink="true">${item.url}</guid>
+      <link>${escapeXml(item.url)}</link>
+      <guid isPermaLink="true">${escapeXml(item.url)}</guid>
       <description>${escapeXml(item.description)}</description>
       ${item.publishedAt ? `<pubDate>${new Date(item.publishedAt).toUTCString()}</pubDate>` : ""}
     </item>`,

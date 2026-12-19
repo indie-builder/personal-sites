@@ -11,7 +11,6 @@ export const Route = createFileRoute("/api/douyin")({
       GET: ({ request }) =>
         createPaginatedFeedRoute({
           label: "抖音收藏",
-          maxLimit: 50,
           pageStep: CURATION_PAGE_SIZE,
           readPage: getDouyinCurationPage,
         })(request),

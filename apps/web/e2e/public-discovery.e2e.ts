@@ -17,17 +17,26 @@ test("public discovery endpoints remain machine readable", { tags: ["admin"] }, 
     expect(response.headers.get("content-type"), path).toContain(type);
   }
 
-  const health = await fetch(new URL("/api/health/data", app.baseUrl));
-  const healthBody = await health.json();
-  expect(health.status).toBe(healthBody.healthy ? 200 : 503);
-  expect(healthBody).toMatchObject({
-    askIndex: {
-      healthy: true, searchableDocuments: expect.any(Number),
-      missingFts: 0, orphanFts: 0, missingPostings: 0, extraPostings: 0,
-    },
-    database: { healthy: true, quickCheck: "ok" },
-  });
-  expect(healthBody.aiNews).not.toHaveProperty("lastError");
+  const unauthenticatedHealth = await fetch(new URL("/api/health/data", app.baseUrl));
+  expect(unauthenticatedHealth.status).toBe(401);
+  expect(unauthenticatedHealth.headers.get("cache-control")).toBe("no-store");
+
+  const healthToken = process.env.HEALTH_CHECK_TOKEN?.trim() || process.env.AI_NEWS_CRON_SECRET?.trim() || "";
+  if (healthToken) {
+    const health = await fetch(new URL("/api/health/data", app.baseUrl), {
+      headers: { Authorization: `Bearer ${healthToken}` },
+    });
+    const healthBody = await health.json();
+    expect(health.status).toBe(healthBody.healthy ? 200 : 503);
+    expect(healthBody).toMatchObject({
+      askIndex: {
+        healthy: true, searchableDocuments: expect.any(Number),
+        missingFts: 0, orphanFts: 0, missingPostings: 0, extraPostings: 0,
+      },
+      database: { healthy: true, quickCheck: "ok" },
+    });
+    expect(healthBody.aiNews).not.toHaveProperty("lastError");
+  }
   expect((await fetch(new URL("/api/health/ai-news", app.baseUrl))).status).toBe(404);
   const archive = await fetch(new URL("/api/health/ai-news/archive", app.baseUrl));
   expect(archive.status).toBe(200);

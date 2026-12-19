@@ -100,6 +100,8 @@ export function useStreamFeed<
   // restored 是一次性开关——恢复后的重渲染提交完成、DOM 行数齐全后再落滚动位置。
   const [restored, setRestored] = useState(false);
   const streamRef = useRef<Element>(null);
+  // 服务端分页接口要求 offset 对齐步长；按已请求页步进原始游标，避免实时流增量去重缩减 items.length 后发出非步长 offset。
+  const nextOffsetRef = useRef(Math.floor(initialItems.length / pageSize) * pageSize);
   const scrollTopRef = useRef(0);
   const restoreScrollTopRef = useRef(0);
   // 快照写入门闩：挂载提交期间（含 StrictMode 重放、dev 下的重挂载）禁止写快照——
@@ -122,6 +124,7 @@ export function useStreamFeed<
     if (feedSnapshot) {
       restoreScrollTopRef.current = feedSnapshot.scrollTop;
       scrollTopRef.current = feedSnapshot.scrollTop;
+      nextOffsetRef.current = Math.floor(feedSnapshot.items.length / pageSize) * pageSize;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 恢复 sessionStorage 快照只能在挂载后做，layout effect 保证绘制前完成
       setItems(feedSnapshot.items);
       setHasMore(feedSnapshot.hasMore);
@@ -189,13 +192,14 @@ export function useStreamFeed<
   const loadMore = useCallback(async () => {
     if (isLoading || !hasMore) return;
 
+    const offset = nextOffsetRef.current;
     setIsLoading(true);
     setLoadError(null);
     setAppendStart(items.length);
     try {
       const page = await Effect.runPromise(
         requestStreamPage<Item>(
-          `${apiPath}${apiPath.includes("?") ? "&" : "?"}offset=${items.length}&limit=${pageSize}`,
+          `${apiPath}${apiPath.includes("?") ? "&" : "?"}offset=${offset}&limit=${pageSize}`,
           loadErrorMessage,
         ),
       );
@@ -203,6 +207,7 @@ export function useStreamFeed<
         setLoadError(page);
         return;
       }
+      nextOffsetRef.current = offset + pageSize;
       setItems((currentItems) => {
         const knownIds = new Set(currentItems.map((item) => item.id));
         return [...currentItems, ...page.items.filter((item) => !knownIds.has(item.id))];

@@ -16,8 +16,19 @@ describe("getXAppDeepLink", () => {
     expect(getXAppDeepLink("https://x.com/defulat-coder")).toBe(
       "twitter://user?screen_name=defulat-coder",
     );
+    expect(getXAppDeepLink("http://x.com/defulat-coder")).toBe(
+      "twitter://user?screen_name=defulat-coder",
+    );
     expect(getXAppDeepLink("https://x.com/explore")).toBeNull();
     expect(getXAppDeepLink("https://github.com/indie-builder")).toBeNull();
+  });
+
+  it("rejects non-http(s) URL schemes even when targeting X hosts", () => {
+    expect(getXAppDeepLink("javascript://x.com/author/status/1234567890")).toBeNull();
+    expect(getXAppDeepLink("ftp://x.com/author/status/1234567890")).toBeNull();
+    expect(getXAppDeepLink("file://x.com/defulat-coder")).toBeNull();
+    expect(getXAppDeepLink("data:text/html,//x.com/defulat-coder")).toBeNull();
+    expect(getXAppDeepLink("not-a-url")).toBeNull();
   });
 });
 

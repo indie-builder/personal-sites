@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
@@ -68,8 +69,43 @@ describe("prompts curation section", () => {
     expect(await (await GET({ request: new Request("http://localhost/api/prompts") })).json()).toEqual(
       await Effect.runPromise(getPromptsCurationPage()),
     );
-    for (const query of ["tag=", `tag=${"a".repeat(41)}`, "offset=-1", "limit=51"]) {
-      expect((await GET({ request: new Request(`http://localhost/api/prompts?${query}`) })).status).toBe(400);
+    for (const query of [
+      "tag=",
+      `tag=${"a".repeat(41)}`,
+      "tag=不存在的标签",
+      "tag=%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E6%8F%90%E7%A4%BA%E8%AF%8D&cb=1",
+      "offset=-1",
+      "offset=5",
+      "limit=51",
+    ]) {
+      const bad = await GET({ request: new Request(`http://localhost/api/prompts?${query}`) });
+      expect(bad.status, query).toBe(400);
+      expect(bad.headers.get("cache-control"), query).toBe("public, s-maxage=60");
     }
+  });
+
+  it("/prompts 页面服务端处理器放行合法标签并重定向未知参数或未知标签", async () => {
+    const { Route: PromptsPageRoute } = await import("../src/routes/prompts/index");
+    const pageGet = (PromptsPageRoute.options.server!.handlers as unknown as {
+      GET: (ctx: { next: () => Response; request: Request }) => Response | Promise<Response>;
+    }).GET;
+    const next = vi.fn(() => new Response("ok"));
+
+    await pageGet({ next, request: new Request("http://localhost/prompts") });
+    await pageGet({ next, request: new Request(`http://localhost/prompts?tag=${encodeURIComponent("软件工程提示词")}`) });
+    expect(next).toHaveBeenCalledTimes(2);
+
+    const stripped = await pageGet({
+      next,
+      request: new Request(`http://localhost/prompts?tag=${encodeURIComponent("软件工程提示词")}&cb=1`),
+    });
+    expect(stripped.status).toBe(308);
+    expect(stripped.headers.get("location")).toBe(`/prompts?tag=${encodeURIComponent("软件工程提示词")}`);
+    expect(stripped.headers.get("cache-control")).toBe("public, s-maxage=300");
+
+    const unknownTag = await pageGet({ next, request: new Request("http://localhost/prompts?tag=random-tag-123") });
+    expect(unknownTag.status).toBe(308);
+    expect(unknownTag.headers.get("location")).toBe("/prompts");
+    expect(next).toHaveBeenCalledTimes(2);
   });
 });

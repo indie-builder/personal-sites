@@ -12,13 +12,9 @@ const X_RESERVED_PATHS = new Set([
 
 /** 返回可由 X 原生 App 处理的深链；其他链接保持网页打开。 */
 export function getXAppDeepLink(href: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return null;
-  }
-
+  if (!URL.canParse(href)) return null;
+  const url = new URL(href);
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   if (!X_HOSTS.has(url.hostname.toLowerCase())) return null;
 
   const segments = url.pathname.split("/").filter(Boolean);

@@ -7,6 +7,9 @@ import satori from "satori";
 import { bundledFont } from "@/lib/bundled-file";
 
 const SIZE = { width: 1200, height: 630 } as const;
+const NEGATIVE_CACHE_CONTROL = "public, s-maxage=60";
+
+let cachedPngPromise: Promise<Uint8Array<ArrayBuffer>> | null = null;
 
 // 内嵌字体的运行时读取：函数运行时走启动插件预热的内联字节，dev 落回磁盘路径。
 async function loadOgFont(): Promise<Buffer> {
@@ -17,7 +20,7 @@ async function loadOgFont(): Promise<Buffer> {
 
 // 原 next/og ImageResponse 的等价物：satori 出 SVG，resvg 栅格化为 PNG。
 // satori 要求每个节点显式 display:flex，样式树与迁移前保持一致。
-async function renderOpenGraphImage() {
+async function renderOpenGraphImage(): Promise<Uint8Array<ArrayBuffer>> {
   const font = await loadOgFont();
   const svg = await satori(
     <div
@@ -46,17 +49,37 @@ async function renderOpenGraphImage() {
       fonts: [{ data: font, name: "Noto Sans SC", style: "normal", weight: 600 }],
     },
   );
-  return new Resvg(svg, { fitTo: { mode: "width", value: SIZE.width } }).render().asPng();
+  const rendered = new Resvg(svg, { fitTo: { mode: "width", value: SIZE.width } }).render().asPng();
+  return new Uint8Array(rendered);
+}
+
+// 站点分享图随部署静态冻结：每个冷启动实例只栅格化一次并在内存中复用字节，
+// 失败时清掉缓存以便下次请求重试。
+function getOpenGraphImagePng(): Promise<Uint8Array<ArrayBuffer>> {
+  if (!cachedPngPromise) {
+    cachedPngPromise = renderOpenGraphImage().catch((error) => {
+      cachedPngPromise = null;
+      throw error;
+    });
+  }
+  return cachedPngPromise;
 }
 
 export const Route = createFileRoute("/opengraph-image")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
+        const url = URL.parse(request.url);
+        if (!url || url.searchParams.size > 0) {
+          return new Response("invalid query parameters", {
+            status: 400,
+            headers: { "Cache-Control": NEGATIVE_CACHE_CONTROL },
+          });
+        }
         try {
-          const png = await renderOpenGraphImage();
+          const png = await getOpenGraphImagePng();
           // 图片内容随部署冻结：长 CDN 缓存 + 后台再生窗口。
-          return new Response(new Uint8Array(png), {
+          return new Response(png, {
             headers: {
               "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
               "Content-Type": "image/png",

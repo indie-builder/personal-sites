@@ -14,7 +14,54 @@ const FEED_MODES = ["all", "selected"];
 const PAGE_LIMIT = 100;
 const MAX_PAGES = 5;
 const BACKFILL_MAX_PAGES = 60;
+const PAGE_TIMEOUT_MS = 15_000;
+const MAX_FEED_PAGE_BYTES = 5 * 1024 * 1024;
 const RETENTION_MS = 8 * 24 * 60 * 60 * 1000;
+
+function isHttpUrl(value) {
+  if (typeof value !== "string" || !URL.canParse(value)) return false;
+  const { protocol } = new URL(value);
+  return protocol === "http:" || protocol === "https:";
+}
+
+async function readBoundedJson(response, maxBytes) {
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    response.body?.cancel?.().catch(() => {});
+    throw new Error(`上游动态响应超过大小上限（${maxBytes} bytes）。`);
+  }
+  if (!response.body) {
+    if (typeof response.text === "function") {
+      const text = await response.text();
+      if (Buffer.byteLength(text, "utf8") > maxBytes) {
+        throw new Error(`上游动态响应超过大小上限（${maxBytes} bytes）。`);
+      }
+      return JSON.parse(text);
+    }
+    const payload = await response.json();
+    if (Buffer.byteLength(JSON.stringify(payload) ?? "", "utf8") > maxBytes) {
+      throw new Error(`上游动态响应超过大小上限（${maxBytes} bytes）。`);
+    }
+    return payload;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        throw new Error(`上游动态响应超过大小上限（${maxBytes} bytes）。`);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
 
 function requireEnvironment(env, key) {
   const value = env[key];
@@ -22,10 +69,10 @@ function requireEnvironment(env, key) {
   return value;
 }
 
-/** 上游条目 → 公开投影；没有第三方原文链接的条目返回 null（不同步到公开表）。 */
+/** 上游条目 → 公开投影；没有合法 http/https 第三方原文链接的条目返回 null（不同步到公开表）。 */
 export function toPublicAiNewsItem(raw) {
   const url = raw?.links?.original;
-  if (!raw?.id || !raw?.title || typeof url !== "string" || !url) return null;
+  if (!raw?.id || !raw?.title || !isHttpUrl(url)) return null;
   return {
     category: typeof raw.category === "string" ? raw.category : "",
     id: raw.id,
@@ -97,8 +144,10 @@ export function fetchFeed(mode, { etag = null, fetchImpl = fetch, maxPages = MAX
       const headers = { accept: "application/json" };
       if (page === 0 && etag) headers["if-none-match"] = etag;
       const { response, payload } = yield* io("fetchFeed", async (signal) => {
-        const response = await fetchImpl(`${ENDPOINT_BASE}?${params}`, { headers, signal });
-        const payload = response.ok && response.status !== 304 ? await response.json() : null;
+        const pageSignal = AbortSignal.any([signal, AbortSignal.timeout(PAGE_TIMEOUT_MS)]);
+        const response = await fetchImpl(`${ENDPOINT_BASE}?${params}`, { headers, signal: pageSignal });
+        const payload = response.ok && response.status !== 304 ? await readBoundedJson(response, MAX_FEED_PAGE_BYTES) : null;
+        if (!response.ok || response.status === 304) response.body?.cancel?.().catch(() => {});
         return { response, payload };
       });
       if (page === 0 && response.status === 304) return { changed: false, items: [] };

@@ -10,7 +10,6 @@ export const Route = createFileRoute("/api/design")({
       GET: ({ request }) =>
         createPaginatedFeedRoute({
           label: "设计收藏",
-          maxLimit: 50,
           pageStep: CURATION_PAGE_SIZE,
           readPage: getDesignCurationPage,
         })(request),
