@@ -24,17 +24,36 @@ export function pageCacheControl(seconds: number) {
 }
 
 /**
- * 无查询参数 SSR 页面的服务端收口：带有任意 query 参数时直接返回带 CDN 缓存的 308
- * 重定向到规范路径，避免 `?cb=...` 绕过边缘缓存触发 React SSR 与数据源查询。
+ * 无查询参数（或仅允许白名单 query 参数）SSR 页面的服务端收口：带有未允许或非规范 query
+ * 参数时直接返回带 CDN 缓存的 308 重定向到规范路径，避免 `?cb=...` 绕过边缘缓存触发 React SSR。
  */
-export function redirectUnexpectedSearch(request: Request): Response | null {
+export function redirectUnexpectedSearch(
+  request: Request,
+  allowedParams?: Readonly<Record<string, readonly string[]>>,
+): Response | null {
   const url = URL.parse(request.url);
   if (!url || url.searchParams.size === 0) return null;
   const pathname = url.pathname.startsWith("/") && !url.pathname.startsWith("//") ? url.pathname : "/";
+  if (!allowedParams) {
+    return new Response(null, {
+      headers: {
+        "Cache-Control": REDIRECT_CACHE_CONTROL,
+        Location: pathname,
+      },
+      status: 308,
+    });
+  }
+  const canonical = new URLSearchParams();
+  for (const [key, allowedValues] of Object.entries(allowedParams)) {
+    const value = url.searchParams.get(key);
+    if (value !== null && allowedValues.includes(value)) canonical.set(key, value);
+  }
+  const canonicalSearch = canonical.size > 0 ? `?${canonical.toString()}` : "";
+  if (url.search === canonicalSearch) return null;
   return new Response(null, {
     headers: {
       "Cache-Control": REDIRECT_CACHE_CONTROL,
-      Location: pathname,
+      Location: `${pathname}${canonicalSearch}`,
     },
     status: 308,
   });
