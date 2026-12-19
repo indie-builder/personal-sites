@@ -13,6 +13,7 @@ import {
   getPromptsCurationPage,
   PROMPT_TAG,
 } from "@/lib/curation";
+import type { CurationListItem } from "@/lib/curation-types";
 import { getOpenSourceEntry, getOpenSourceListEntries } from "@/lib/open-source";
 import { AI_NEWS_MAX_OFFSET, CURATION_MAX_OFFSET, NEGATIVE_CACHE_CONTROL, SAFE_ID_PATTERN } from "@/lib/page-cache";
 import { PUBLIC_FEED_CACHE_CONTROL, STATIC_FEED_CACHE_CONTROL } from "@/lib/paginated-route";
@@ -24,6 +25,18 @@ import { PUBLIC_FEED_CACHE_CONTROL, STATIC_FEED_CACHE_CONTROL } from "@/lib/pagi
 const AI_NEWS_SERVER_FN_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=86400";
 const AI_NEWS_MAX_LIMIT = 50;
 const CURATION_MAX_LIMIT = 20;
+
+// 每日关注、抖音收藏与提示词列表页不展示 design 分类明细，仅在 Web 专属 server functions
+// 中剥离该字段以减小 SSR 脱水 HTML；/api/* 与 fetchDesignPage 保持原样供原生客户端与设计页消费。
+function stripUnusedDesign<T extends { items: CurationListItem[] }>(page: T): T {
+  let changed = false;
+  const items = page.items.map((item) => {
+    if (item.design === null) return item;
+    changed = true;
+    return { ...item, design: null };
+  });
+  return changed ? { ...page, items } : page;
+}
 
 function asRecord(input: unknown): Record<string, unknown> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
@@ -139,7 +152,7 @@ export const fetchCurationFeed = createServerFn({ method: "GET" })
       "每日关注",
     );
     setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
-    return result;
+    return { ...result, page: stripUnusedDesign(result.page) };
   });
 
 /** 设计收藏首屏分页。 */
@@ -157,7 +170,7 @@ export const fetchDouyinPage = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const page = await runServerRead(getDouyinCurationPage(data.offset, data.limit), "抖音收藏");
     setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
-    return page;
+    return stripUnusedDesign(page);
   });
 
 /** 提示词栏目首屏：提示词子集分页 + 子集内全部标签（开放标签筛选菜单数据）。 */
@@ -172,7 +185,7 @@ export const fetchPromptsPage = createServerFn({ method: "GET" })
       "提示词",
     );
     setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
-    return result;
+    return { ...result, page: stripUnusedDesign(result.page) };
   });
 
 /** 开源关注列表全量条目。 */

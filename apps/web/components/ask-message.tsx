@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight, ChevronDown, Search } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { memo } from "react";
 
 import { AskAnswer } from "@/components/ask-answer";
@@ -12,8 +12,8 @@ import type { ChatMessage } from "@/components/ask-chat-snapshot";
 import { STREAM_EASE } from "./motion-tokens";
 import styles from "./ask-chat.module.css";
 
-const MotionMessageScrollerItem = motion.create(MessageScroller.Item);
-const MotionSearch = motion.create(Search);
+const MotionMessageScrollerItem = m.create(MessageScroller.Item);
+const MotionSearch = m.create(Search);
 
 export { MotionMessageScrollerItem };
 

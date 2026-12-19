@@ -8,7 +8,7 @@ import { STREAM_EASE } from "@/components/motion-tokens";
 import { useAskConversation } from "@/components/use-ask-conversation";
 import { useMediaQuery } from "@/components/use-media-query";
 import { ArrowDown, ArrowUp, Code2, CornerDownRight, Lightbulb, Square, UserRound } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, type ComponentProps } from "react";
 
 import styles from "./ask-chat.module.css";
@@ -180,7 +180,7 @@ export function AskChat() {
                     <AssistantWelcome />
                     <div className={`${styles.emptyContent} ${styles.suggestions}`} data-slot="empty-content">
                       {suggestedQuestions.slice(0, 3).map((suggestion, suggestionIndex) => (
-                        <motion.span
+                        <m.span
                           animate={{ y: 0 }}
                           initial={prefersReducedMotion ? false : { y: "0.3rem" }}
                           key={suggestion}
@@ -194,7 +194,7 @@ export function AskChat() {
                             {(() => { const Icon = suggestionIcons[suggestionIndex]; return <Icon aria-hidden="true" data-icon="inline-start" />; })()}
                             {suggestion}
                           </Button>
-                        </motion.span>
+                        </m.span>
                       ))}
                     </div>
                   </div>
@@ -213,7 +213,7 @@ export function AskChat() {
                 ))}
 
               {showFollowUps ? (
-                <motion.div
+                <m.div
                   animate={{ opacity: 1, y: 0 }}
                   className={styles.followups}
                   initial={prefersReducedMotion ? false : { opacity: 0, y: "0.3rem" }}
@@ -233,7 +233,7 @@ export function AskChat() {
                       </Button>
                     ))}
                   </div>
-                </motion.div>
+                </m.div>
               ) : null}
             </MessageScroller.Content>
           </MessageScroller.Viewport>

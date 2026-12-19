@@ -86,23 +86,33 @@ export function searchAskDocuments(query: string, scope: AskScope, limit = DEFAU
     for (const document of exactDocuments) seenCounts.set(document.id, 1);
     const hasExactMatches = exactDocuments.length > 0;
     const fallbackBatches: RankedBatch[] = [];
-    for (const term of fallbackTerms) {
-      if (hasExactMatches) {
+    if (hasExactMatches) {
+      for (const term of fallbackTerms) {
         if (seenCounts.size >= limit) break;
-      } else {
-        // 精确短语零命中时，需要至少多词交叉命中才能靠 RRF 把目标文档排到前面，
-        // 避免首个高频词凑满 limit 就提前截断，漏掉真正有区分度的词。
+        const documents = yield* searchDocuments(term, scope, limit);
+        if (documents.length === 0) continue;
+        fallbackBatches.push({ documents });
+        for (const document of documents) {
+          seenCounts.set(document.id, (seenCounts.get(document.id) ?? 0) + 1);
+        }
+      }
+    } else {
+      // 精确短语零命中时，并发拉取全部 fallback 词（上限 4 个），再按原词序累加交叉命中计数并融合。
+      const termResults = yield* Effect.all(
+        fallbackTerms.map((term) => searchDocuments(term, scope, limit)),
+        { concurrency: fallbackTerms.length },
+      );
+      for (const documents of termResults) {
         let overlapped = 0;
         for (const count of seenCounts.values()) {
           if (count >= 2) overlapped += 1;
         }
         if (overlapped >= limit) break;
-      }
-      const documents = yield* searchDocuments(term, scope, limit);
-      if (documents.length === 0) continue;
-      fallbackBatches.push({ documents });
-      for (const document of documents) {
-        seenCounts.set(document.id, (seenCounts.get(document.id) ?? 0) + 1);
+        if (documents.length === 0) continue;
+        fallbackBatches.push({ documents });
+        for (const document of documents) {
+          seenCounts.set(document.id, (seenCounts.get(document.id) ?? 0) + 1);
+        }
       }
     }
 

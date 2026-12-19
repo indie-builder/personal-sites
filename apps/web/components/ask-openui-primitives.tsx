@@ -242,8 +242,8 @@ let katexPromise: Promise<KatexModule> | null = null;
 
 function loadKatex(): Promise<KatexModule> {
   if (cachedKatex) return Promise.resolve(cachedKatex);
-  katexPromise ??= import("katex").then(
-    (mod) => {
+  katexPromise ??= Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(
+    ([mod]) => {
       cachedKatex = (mod.default ?? mod) as KatexModule;
       return cachedKatex;
     },

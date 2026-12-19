@@ -19,7 +19,7 @@ export const Route = createFileRoute("/")({
       GET: ({ request, next }) => redirectUnexpectedSearch(request) ?? next(),
     },
   },
-  headers: () => ({ "Cache-Control": pageCacheControl(300) }),
+  headers: () => ({ "Cache-Control": pageCacheControl(300, 30) }),
   loader: () => ({ feed: fetchAiNewsPage({ data: { limit: AI_NEWS_PAGE_SIZE, offset: 0 } }) }),
   head: () => ({ links: canonicalLinks("/") }),
   component: HomePage,

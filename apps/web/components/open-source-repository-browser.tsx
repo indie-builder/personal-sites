@@ -5,7 +5,7 @@ import { io } from "@site/effect";
 
 import { ChevronDown, ChevronRight, ExternalLink, FileCode2, Folder, FolderOpen, LoaderCircle } from "lucide-react";
 import { useHasMounted } from "@/components/use-mounted";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "@/components/open-source.module.css";
@@ -39,7 +39,7 @@ type OpenSourceRepositoryBrowserProps = {
   slug: string;
 };
 
-const MotionLoaderCircle = motion.create(LoaderCircle);
+const MotionLoaderCircle = m.create(LoaderCircle);
 
 function RepositoryLoadingIcon() {
   const mounted = useHasMounted();
@@ -120,7 +120,7 @@ function RepositoryTreeRows({
             {isDirectory ? (
               <AnimatePresence initial={false}>
                 {isExpanded ? (
-                  <motion.div
+                  <m.div
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     initial={{ height: 0, opacity: 0 }}
@@ -136,7 +136,7 @@ function RepositoryTreeRows({
                       onToggleDirectory={onToggleDirectory}
                       selectedPath={selectedPath}
                     />
-                  </motion.div>
+                  </m.div>
                 ) : null}
               </AnimatePresence>
             ) : null}
