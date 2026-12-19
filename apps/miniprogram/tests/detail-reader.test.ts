@@ -39,6 +39,23 @@ describe("detail reader", () => {
     const invalid = await Effect.runPromise(detailFor("curation", "1", { ...row, raw }));
     expect(invalid.media[0]?.videoUrl).toBe("");
     expect((await Effect.runPromise(detailFor("douyin", "1", row))).websiteUrl).toBe(`${SITE_ORIGIN}/douyin/1`);
+    expect((await Effect.runPromise(detailFor("prompts", "1", row))).websiteUrl).toBe(`${SITE_ORIGIN}/prompts/1`);
+  });
+
+  test("maps prompts translations cleanly and defaults missing prompt metadata to empty strings", async () => {
+    const raw = {
+      ...curation("prompt-1"),
+      prompt: { translation: "中文译文", quoteTranslation: "引用译文" },
+    };
+    const row: FeedRow = { id: "prompt-1", title: "提示词", summary: "导读", meta: "@handle", date: "2026-10-18", thumbnail: "", raw };
+    const detail = await Effect.runPromise(detailFor("prompts", "prompt-1", row));
+    expect(detail.isPrompt).toBe(true);
+    expect(detail.translation).toBe("中文译文");
+    expect(detail.quoteTranslation).toBe("引用译文");
+    const plain = await Effect.runPromise(detailFor("curation", "1", { ...row, id: "1", raw: curation("1") }));
+    expect(plain.isPrompt).toBe(false);
+    expect(plain.translation).toBe("");
+    expect(plain.quoteTranslation).toBe("");
   });
 
   test("bounds the route carrier to latest twenty entries", () => {

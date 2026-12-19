@@ -43,14 +43,17 @@ function searchDocuments(query: string, scope: AskScope, limit = DEFAULT_ASK_SEA
       scope === "all" ? (["profile", "daily", "open-source"] as const) : scope === "ai-news" ? [] : [scope];
     const searchLocal = attempt("ask.local-search", () =>
       localScopes.map((localScope) => ({
-        documents: searchLocalAskDocuments(query, localScope),
+        documents:
+          limit === DEFAULT_ASK_SEARCH_LIMIT
+            ? searchLocalAskDocuments(query, localScope)
+            : searchLocalAskDocuments(query, localScope, limit),
       })),
     );
     const includeAiNews = scope === "all" || scope === "ai-news";
     const [aiDocuments, localBatches] = includeAiNews
       ? yield* Effect.all(
           [
-            searchAiNewsDocuments(query).pipe(
+            searchAiNewsDocuments(query, limit).pipe(
               Effect.map((documents) =>
                 documents.map((document) => ({
                   ...document,

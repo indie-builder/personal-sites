@@ -1,0 +1,31 @@
+@keyframes askJumpFade {
+  0% {
+    background-color: color-mix(in srgb, var(--ink) 8%, var(--surface));
+    border-left-color: var(--ink);
+  }
+  72% {
+    background-color: color-mix(in srgb, var(--ink) 4%, var(--surface));
+    border-left-color: var(--ink);
+  }
+  100% {
+    background-color: transparent;
+    border-left-color: transparent;
+  }
+}
+
+:global([data-ask-highlight="true"]) {
+  margin-left: calc(-0.625rem - 2px);
+  padding-left: 0.625rem;
+  border-left: 2px solid var(--ink);
+  background-color: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  scroll-margin-block: 5rem;
+  animation: askJumpFade 3200ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-ask-highlight="true"]) {
+    animation: none;
+    background-color: color-mix(in srgb, var(--ink) 5%, var(--surface));
+    border-left-color: var(--ink);
+  }
+}

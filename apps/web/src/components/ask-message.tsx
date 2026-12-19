@@ -5,6 +5,7 @@ import { m } from "motion/react";
 import { memo } from "react";
 
 import { AskAnswer } from "@/components/ask-answer";
+import { recordAskJumpTarget } from "@/components/ask-bridge";
 import { Button } from "@/components/ui/button";
 import { MessageScroller } from "@shadcn/react/message-scroller";
 import type { ChatMessage } from "@/components/ask-chat-snapshot";
@@ -96,7 +97,17 @@ export const AskMessageItem = memo(function AskMessageItem({ isStreamingPlacehol
               <ol aria-label="回答来源" className={styles.citations}>
                 {message.citations.map((source, sourceIndex) => (
                   <li key={source.id}>
-                    <a className={styles.citation} href={source.sourceUrl}>
+                    <a
+                      className={styles.citation}
+                      href={source.sourceUrl}
+                      onClick={() => {
+                        recordAskJumpTarget({
+                          href: source.sourceUrl,
+                          snippet: source.content.slice(0, 220),
+                          title: source.title,
+                        });
+                      }}
+                    >
                       <span>【{sourceIndex + 1}】{source.title}{source.section ? ` · ${source.section}` : ""}</span>
                       <ArrowUpRight aria-hidden="true" />
                     </a>

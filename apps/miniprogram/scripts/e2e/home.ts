@@ -46,7 +46,7 @@ export async function verifyHome(harness: AppService) {
   assert.equal(newsDetail.data.reason, "公开推荐理由");
   assert.match(newsDetail.data.meta, /精选/);
   harness.wx.navigateBack();
-  for (const section of ["curation", "design", "douyin", "open-source"]) {
+  for (const section of ["curation", "prompts", "design", "douyin", "open-source"]) {
     home.selectSection(tap({ section }));
     request = await nextRequest(harness, `/api/${section}`);
     const item = section === "open-source"
@@ -92,5 +92,5 @@ export async function verifyHome(harness: AppService) {
   home.selectSection(tap({ section: "open-source" }));
   assert.deepEqual(harness.scrolls, [420], "a section scrolled earlier restores its own value");
   assert.equal(home.data.section, "open-source");
-  console.log("PASS home: initial / more / refresh / five sections / carried detail / per-section scroll restore / native back");
+  console.log("PASS home: initial / more / refresh / six sections / carried detail / per-section scroll restore / native back");
 }

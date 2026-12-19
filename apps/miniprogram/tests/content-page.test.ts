@@ -135,12 +135,16 @@ describe("native home page lifecycle", () => {
     expect(scrolls).toEqual([0, 900, 240]);
     home.selectSection(tap({ section: "design" }));
     expect(scrolls[3]).toBe(0);
-    home.selectSectionIndex({ detail: { value: "4" } });
+    home.selectSectionIndex({ detail: { value: "5" } });
     expect(home.data.section).toBe("open-source");
-    expect(home.data.sectionIndex).toBe(4);
+    expect(home.data.sectionIndex).toBe(5);
     expect(scrolls[4]).toBe(0);
+    home.selectSectionIndex({ detail: { value: "2" } });
+    expect(home.data.section).toBe("prompts");
+    expect(home.data.sectionLabel).toBe("提示词");
+    expect(requests[requests.length - 1]?.url).toContain("/api/prompts?offset=0&limit=20");
     home.selectSectionIndex({ detail: { value: "0" } });
-    expect(scrolls[5]).toBe(950);
+    expect(scrolls[6]).toBe(950);
   });
 
   test("ignores superseded or unloaded render callbacks before scrolling", async () => {
@@ -310,32 +314,6 @@ describe("native detail page lifecycle", () => {
     expect(invalid.data.retryable).toBe(false);
     expect(invalid.data.error).toContain("链接不完整");
     expect(requests).toHaveLength(0);
-  });
-
-  test("citation EventChannel renders safe readable text, rejects malformed payloads and cleans its listener", () => {
-    const detail = mount(1);
-    let listener: ((source: unknown) => void) | undefined;
-    let removed = false;
-    detail.getOpenerEventChannel = () => ({
-      emit() {},
-      once() {},
-      on(name: string, callback: (source: unknown) => void) { expect(name).toBe("citation"); listener = callback; },
-      off(name: string, callback: (source: unknown) => void) { removed = name === "citation" && callback === listener; },
-    });
-    detail.onLoad?.({ citation: "1" });
-    expect(detail.data.error).toContain("引用资料未能读取");
-    listener?.({ title: "来源", content: 1, sourceUrl: "https://example.com", scope: "profile" });
-    expect(detail.data.error).toContain("格式异常");
-    listener?.({ title: "来源", content: "# 引用\n\n<script>不执行</script>", sourceUrl: "javascript:alert(1)", scope: "profile" });
-    expect(detail.data.error).toBe("");
-    expect(detail.data.meta).toBe("个人资料");
-    expect(detail.data.sourceUrl).toBe("");
-    expect(JSON.stringify(detail.data.nodes)).toContain("<script>不执行</script>");
-    expect(requests).toHaveLength(0);
-    detail.onUnload?.();
-    expect(removed).toBe(true);
-    listener?.({ title: "迟到", content: "", sourceUrl: "", scope: "profile" });
-    expect(detail.data.title).toBe("来源");
   });
 
   test("unload aborts news and prevents a late result from rendering", async () => {

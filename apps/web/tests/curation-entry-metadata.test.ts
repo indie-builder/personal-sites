@@ -4,14 +4,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const curationMocks = vi.hoisted(() => ({
   findCurationItem: vi.fn(),
+  findRelatedClippingsForCuration: vi.fn(),
   getCurationNeighbors: vi.fn(),
 }));
-// fetchCurationEntry 是 createServerFn，数据读取全部走 lib/curation；
+// fetchCurationEntry 是 createServerFn，数据读取全部走 lib/curation 与 lib/related-clippings.server；
 // mock 掉实现即可在测试环境直接调用 server function 的 handler。
 vi.mock("@/lib/curation", () => ({
   findCurationItem: curationMocks.findCurationItem,
   getCurationNeighbors: curationMocks.getCurationNeighbors,
   PROMPT_TAG: "提示词",
+}));
+vi.mock("@/lib/related-clippings.server", () => ({
+  findRelatedClippingsForCuration: curationMocks.findRelatedClippingsForCuration,
+  findRelatedClippingsForOpenSource: vi.fn(() => Effect.succeed([])),
 }));
 // vitest 不经过 TanStack 的 vite 编译插件：真实的 createServerFn 要么走客户端
 // fetch，要么依赖编译期拆出的 serverFn 桩，都无法在单测里拿到 handler 返回值。
@@ -92,6 +97,7 @@ const metaContent = (head: ReturnType<typeof buildCurationEntryHead>, key: strin
 
 beforeEach(() => {
   curationMocks.findCurationItem.mockReset();
+  curationMocks.findRelatedClippingsForCuration.mockReset().mockReturnValue(Effect.succeed([]));
   curationMocks.getCurationNeighbors.mockReset().mockReturnValue(Effect.succeed(neighbors));
 });
 
@@ -103,6 +109,7 @@ describe("fetchCurationEntry", () => {
     await expect(callFetchCurationEntry({ context: "curation", id: plain.id })).resolves.toEqual({
       item: plain,
       neighbors,
+      related: [],
     });
     expect(curationMocks.getCurationNeighbors).toHaveBeenCalledWith(plain.id, "curation");
   });
@@ -141,6 +148,7 @@ describe("fetchCurationEntry", () => {
     await expect(callFetchCurationEntry({ context: "design", id: included.id })).resolves.toEqual({
       item: included,
       neighbors,
+      related: [],
     });
     expect(curationMocks.getCurationNeighbors).toHaveBeenCalledWith(included.id, "design");
   });
@@ -156,6 +164,7 @@ describe("fetchCurationEntry", () => {
     await expect(callFetchCurationEntry({ context: "prompts", id: promptItem.id })).resolves.toEqual({
       item: promptItem,
       neighbors,
+      related: [],
     });
     expect(curationMocks.getCurationNeighbors).toHaveBeenCalledWith(promptItem.id, "prompts");
   });

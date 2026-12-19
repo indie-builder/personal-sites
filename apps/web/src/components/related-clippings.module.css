@@ -1,0 +1,134 @@
+.relatedSection {
+  margin-top: 2.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.relatedList {
+  display: grid;
+  gap: 0;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.relatedItem {
+  border-bottom: 1px solid var(--line);
+}
+
+.relatedItem:last-child {
+  border-bottom: 0;
+}
+
+.relatedLink {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  min-height: 2.75rem;
+  padding: 0.78rem 0;
+  color: var(--ink);
+  text-decoration: none;
+  transition: opacity 160ms ease;
+}
+
+.relatedLink:hover,
+.relatedLink:focus-visible {
+  opacity: 0.72;
+}
+
+.relatedLink:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.relatedTitle {
+  min-width: 0;
+  font-size: 0.94rem;
+  font-weight: 540;
+  letter-spacing: -0.02em;
+  line-height: 1.45;
+}
+
+.relatedMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  color: var(--quiet);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.relatedReason {
+  color: var(--muted);
+}
+
+.monthChip {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.monthChip:hover,
+.monthChip:focus-visible {
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+}
+
+.monthChip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.designPhotoStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.designPhotoLink {
+  display: block;
+  width: 6.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--ink) 3%, var(--surface));
+}
+
+.designPhotoLink:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.designPhotoLink img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 560px) {
+  .relatedLink {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .designPhotoLink {
+    width: 5.25rem;
+    height: 3.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .relatedLink {
+    transition: none;
+  }
+}

@@ -38,10 +38,16 @@ export function resolveSsrHtmlCacheTtlMs(url: URL): number | null {
     return searchParams.size === 1 && searchParams.has("tag") ? Number.POSITIVE_INFINITY : null;
   }
 
+  if (pathname === "/curation" || pathname === "/curation/") {
+    if (search === "") return Number.POSITIVE_INFINITY;
+    const keys = [...searchParams.keys()];
+    return keys.every((key) => key === "tag" || key === "month") && keys.length <= 2
+      ? Number.POSITIVE_INFINITY
+      : null;
+  }
+
   if (
-    pathname === "/curation"
-    || pathname === "/curation/"
-    || pathname === "/design"
+    pathname === "/design"
     || pathname === "/design/"
     || pathname === "/douyin"
     || pathname === "/douyin/"

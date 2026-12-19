@@ -1,10 +1,15 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
+import { useEffect } from "react";
 
 import { AiNewsRelativeTime } from "@/components/ai-news-relative-time";
 import AiNewsDetailLoading from "@/components/ai-news-detail-skeleton";
 import { AiNewsDetailArticle } from "@/components/ai-news-detail-entrance";
-import { DetailPage, DetailTopbar } from "@/components/page-shell";import {
+import { CopyMarkdownButton } from "@/components/copy-markdown-button";
+import { DetailPage, DetailTopbar } from "@/components/page-shell";
+import { SaveToShelfButton } from "@/components/reading-shelf-drawer";
+import { markItemRead } from "@/components/reading-state";
+import { AskAboutEntryButton, SelectionAskPopover } from "@/components/selection-ask-bar";import {
   formatAiNewsTime,
   getAiNewsCategoryLabel,
   getAiNewsOriginalAction,
@@ -59,10 +64,30 @@ export const Route = createFileRoute("/ai-news/$id")({
 function AiNewsDetailPage() {
   const { item } = Route.useLoaderData();
 
+  useEffect(() => {
+    markItemRead(item.id);
+  }, [item.id]);
+
   return (
     <DetailPage>
       <AiNewsDetailArticle contentId={item.id}>
         <DetailTopbar
+          actions={
+            <>
+              <CopyMarkdownButton id={item.id} type="ai-news" />
+              <AskAboutEntryButton contextLabel={item.title} contextSnippet={item.summary || item.reason} scope="ai-news" />
+              <SaveToShelfButton
+                item={{
+                  date: formatAiNewsTime(item.publishedAt),
+                  href: `/ai-news/${item.id}`,
+                  id: item.id,
+                  section: "每日动态",
+                  summary: item.summary,
+                  title: item.title,
+                }}
+              />
+            </>
+          }
           backClassName="ai-news-detail__back"
           backHref="/ai-news"
           backLabel="返回每日动态"
@@ -104,6 +129,7 @@ function AiNewsDetailPage() {
           <span className="ai-news-detail__cta-host">{getAiNewsUrlHost(item.url)}</span>
         </footer>
       </AiNewsDetailArticle>
+      <SelectionAskPopover containerSelector=".curation-detail__article, [data-content-id]" contextLabel={item.title} scope="ai-news" />
     </DetailPage>
   );
 }

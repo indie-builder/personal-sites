@@ -11,49 +11,59 @@
  */
 
 import { Link, useNavigate } from "@tanstack/react-router";
-import { memo, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
-import { formatCurationClip, formatCurationDate } from "@/lib/curation-format";
+import { formatCurationDate } from "@/lib/curation-format";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import type { CurationListItem } from "@/lib/curation-types";
-import { XVideoPlayer } from "@/components/x-video-player";
-import { CopyPromptButton } from "@/components/copy-prompt-button";
+import { useReadIdSet, useStreamDensity } from "@/components/reading-state";
+import relatedStyles from "@/components/related-clippings.module.css";
+import uxStyles from "@/components/reading-ux.module.css";
 import { useMediaQuery } from "@/components/use-media-query";
 import { useStreamDate } from "@/components/use-stream-date";
 
-import { STREAM_EASE_CSS, STREAM_REVEAL_DURATION, STREAM_REVEAL_Y, staggerDelay } from "./motion-tokens";
+import { staggerDelay } from "./motion-tokens";
 import { curationStreamSnapshot } from "./stream-snapshot";
 import { useStreamFeed } from "./use-stream-feed";
 import { getCurationScrollTarget } from "./curation-scroll";
+import { CurationStreamItem } from "./curation-stream-item";
 import { StreamFilterMenu } from "./stream-filter-menu";
 import { StreamLoadStatus } from "./stream-skeleton";
 
 const TAG_STORAGE_KEY = "curation-active-tag";
-const PROMPT_CLIP_LIMIT = 600;
 
-/** 带标签筛选的剪报流：每日关注与提示词栏目共用；提示词的选中标签落在 URL，便于详情点标签回到同类内容。 */
-export function TaggedCurationStream({ initialHasMore, initialItems, initialTag = null, section = "curation", tags }: {
+/** 带标签筛选的剪报流：每日关注与提示词栏目共用；提示词落在 URL，每日关注同步会话存储以便返回详情后还原且不触发额外路由滚顶。 */
+export function TaggedCurationStream({ initialHasMore, initialItems, initialMonth = null, initialTag = null, section = "curation", tags }: {
   initialHasMore: boolean;
   initialItems: CurationListItem[];
+  initialMonth?: string | null;
   initialTag?: string | null;
   section?: "curation" | "prompts";
   tags: { tag: string; count: number; headId: string }[];
 }) {
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const navigate = useNavigate();
-  const [storedTag, setStoredTag] = useState<string | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const promptsSection = section === "prompts";
+  const activeMonth = promptsSection ? null : initialMonth;
+  const [storedTag, setStoredTag] = useState<string | null>(initialTag);
   useLayoutEffect(() => {
     if (promptsSection) return;
+    if (initialTag) {
+      try {
+        window.sessionStorage.setItem(TAG_STORAGE_KEY, initialTag);
+      } catch { /* 隐私模式下仍可正常筛选。 */ }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- URL 带入标签时同步会话存储与本地筛选态
+      setStoredTag(initialTag);
+      return;
+    }
     try {
       const saved = window.sessionStorage.getItem(TAG_STORAGE_KEY);
       if (tags.some(({ tag }) => tag === saved)) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- 水合后恢复筛选，保持 SSR 首屏一致
         setStoredTag(saved);
       }
     } catch { /* 隐私模式下仍可正常筛选。 */ }
-  }, [tags, promptsSection]);
+  }, [initialTag, promptsSection, tags]);
 
   const activeTag = promptsSection ? initialTag : storedTag;
   const sectionLabel = promptsSection ? "提示词" : "每日关注";
@@ -62,164 +72,128 @@ export function TaggedCurationStream({ initialHasMore, initialItems, initialTag 
     if (next === activeTag) return;
     if (promptsSection) {
       void navigate({ search: next ? { tag: next } : {}, to: "/prompts" });
+    } else if (activeMonth) {
+      try {
+        if (next) window.sessionStorage.setItem(TAG_STORAGE_KEY, next);
+        else window.sessionStorage.removeItem(TAG_STORAGE_KEY);
+      } catch { /* 会话存储只用于返回时恢复选择。 */ }
+      void navigate({
+        search: {
+          ...(next ? { tag: next } : {}),
+          month: activeMonth,
+        },
+        to: "/curation",
+      });
     } else {
       setStoredTag(next);
       try {
         if (next) window.sessionStorage.setItem(TAG_STORAGE_KEY, next);
         else window.sessionStorage.removeItem(TAG_STORAGE_KEY);
       } catch { /* 会话存储只用于返回时恢复选择。 */ }
+      if (window.location.search) {
+        window.history.replaceState(null, "", next ? `/curation?tag=${encodeURIComponent(next)}` : "/curation");
+      }
     }
     // 键盘切换（event.detail === 0 约定）与 reduced-motion 一样即时回顶：html 的全局
     // scroll-behavior:smooth 会接管 behavior:"auto"，必须显式 "instant" 才真正立即到位。
     if (wrapperRef.current) getCurationScrollTarget(wrapperRef.current).scrollTo({ behavior: reduceMotion || viaKeyboard ? "instant" : "smooth", top: 0 });
   };
   const selected = tags.find(({ tag }) => tag === activeTag);
-  const filter = <StreamFilterMenu
-    ariaLabel={`筛选${sectionLabel}：${activeTag ?? "全部主题"}`}
-    triggerLabel={activeTag ?? "全部主题"}
-    value={activeTag ?? "all"}
-    options={[{ value: "all", label: "全部主题" }, ...tags.map(({ tag, count }) => ({ value: tag, label: `${tag} · ${count}` }))]}
-    onSelect={selectTag}
-    menuClassName="curation-category-menu"
-  />;
-  // 提示词的筛选在 URL 上，loader 已按 tag 取好首屏；每日关注的筛选在会话内，切换时由 API 重新取。
-  const apiPath = promptsSection ? "/api/prompts" : "/api/curation";
-  const remoteFilter = !promptsSection && activeTag !== null;
+  const filter = (
+    <>
+      {activeMonth ? (
+        <Link
+          aria-label={`清除月份筛选 ${activeMonth}`}
+          className={relatedStyles.monthChip}
+          search={activeTag ? { tag: activeTag } : {}}
+          to="/curation"
+        >
+          <span>{activeMonth}</span>
+          <span aria-hidden="true">×</span>
+        </Link>
+      ) : null}
+      <StreamFilterMenu
+        ariaLabel={`筛选${sectionLabel}：${activeTag ?? "全部主题"}`}
+        triggerLabel={activeTag ?? "全部主题"}
+        value={activeTag ?? "all"}
+        options={[{ value: "all", label: "全部主题" }, ...tags.map(({ tag, count }) => ({ value: tag, label: `${tag} · ${count}` }))]}
+        onSelect={selectTag}
+        menuClassName="curation-category-menu"
+      />
+    </>
+  );
+  const baseApiPath = promptsSection ? "/api/prompts" : "/api/curation";
+  const apiParams = new URLSearchParams();
+  if (activeTag) apiParams.set("tag", activeTag);
+  if (activeMonth) apiParams.set("month", activeMonth);
+  const apiPath = apiParams.size > 0 ? `${baseApiPath}?${apiParams.toString()}` : baseApiPath;
+  const remoteFilter = !promptsSection && activeTag !== null && activeTag !== initialTag;
 
   return <div ref={wrapperRef}>
     <CurationStream
-      apiPath={activeTag ? `${apiPath}?tag=${encodeURIComponent(activeTag)}` : apiPath}
+      apiPath={apiPath}
       detailSection={section}
-      emptyLabel={promptsSection ? "这个主题暂无已发布提示词。" : "这个主题暂无已发布内容。"}
+      emptyLabel={promptsSection ? "这个主题暂无已发布提示词。" : activeMonth ? `${activeMonth} 暂无匹配的已发布内容。` : "这个主题暂无已发布内容。"}
       filter={filter}
       initialHasMore={remoteFilter ? true : initialHasMore}
       initialItems={remoteFilter ? [] : initialItems}
-      key={activeTag ?? "all"}
+      key={`${activeTag ?? "all"}|${activeMonth ?? ""}`}
       loadedAllLabel={promptsSection ? "已加载全部提示词" : undefined}
       sectionLabel={sectionLabel}
       snapshotHeadId={selected?.headId}
       snapshotKey={promptsSection
         ? activeTag ? `prompts-stream-tag-${activeTag}-v1` : "prompts-stream-v1"
-        : activeTag ? `curation-stream-tag-${activeTag}-v1` : undefined}
+        : activeTag || activeMonth ? `curation-stream-${activeTag ?? "all"}-${activeMonth ?? "all"}-v1` : undefined}
     />
   </div>;
 }
 
 function CurationDateToolbar({
+  density,
   filter,
   items,
+  onToggleDensity,
+  onToggleUnreadOnly,
   sectionLabel,
+  unreadOnly,
   wrapperRef,
 }: {
+  density: "specimen" | "compact";
   filter?: ReactNode;
   items: CurationListItem[];
+  onToggleDensity: () => void;
+  onToggleUnreadOnly: () => void;
   sectionLabel: string;
+  unreadOnly: boolean;
   wrapperRef: RefObject<HTMLDivElement | null>;
 }) {
   const visibleDay = useStreamDate(wrapperRef, items);
   const currentDate = visibleDay ?? (items[0] ? formatCurationDate(items[0]) : null);
-  if (!currentDate && !filter) return null;
   return (
     <div className="stream-date-toolbar">
       <span className="curation-stream__date">{currentDate ?? sectionLabel}</span>
-      {filter}
+      <div className={uxStyles.streamToolbarMeta}>
+        <button
+          aria-pressed={density === "compact"}
+          className={uxStyles.toolbarToggle}
+          onClick={onToggleDensity}
+          type="button"
+        >
+          {density === "compact" ? "目录" : "样张"}
+        </button>
+        <button
+          aria-pressed={unreadOnly}
+          className={uxStyles.toolbarToggle}
+          onClick={onToggleUnreadOnly}
+          type="button"
+        >
+          仅未读
+        </button>
+        {filter}
+      </div>
     </div>
   );
 }
-
-const CurationStreamItem = memo(function CurationStreamItem({
-  animateMount,
-  detailSection,
-  item,
-  mountDelay,
-  variant,
-}: {
-  animateMount: boolean;
-  detailSection: "curation" | "prompts";
-  item: CurationListItem;
-  mountDelay: number;
-  variant: "default" | "design";
-}) {
-  const rowRef = useRef<HTMLLIElement>(null);
-
-  useLayoutEffect(() => {
-    if (!animateMount) return;
-    const element = rowRef.current;
-    if (!element || typeof element.animate !== "function") return;
-    const animation = element.animate(
-      [
-        { opacity: 0, transform: `translateY(${STREAM_REVEAL_Y}rem)` },
-        { opacity: 1, transform: "translateY(0)" },
-      ],
-      {
-        delay: mountDelay * 1_000,
-        duration: STREAM_REVEAL_DURATION * 1_000,
-        easing: STREAM_EASE_CSS,
-        fill: "backwards",
-      },
-    );
-    return () => animation.cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 入场阶梯只在首次挂载时播放一次
-  }, []);
-
-  const playableMedia = variant === "design" ? item.media.filter((media) => media.videoUrl) : [];
-  const formattedDate = formatCurationDate(item);
-
-  return (
-    <li data-stream-date={formattedDate} ref={rowRef}>
-      {variant === "design" ? (
-        <article className="design-curation__entry">
-          <div className="curation-home__stream-meta">
-            <time dateTime={item.collectedAt ?? item.publishedAt ?? undefined}>{formattedDate}</time>
-            <span>{`X · @${item.author.handle}`}</span>
-            {item.design?.categories.length ? <span>{item.design.categories.join(" · ")}</span> : null}
-          </div>
-          <div className="curation-home__stream-copy">
-            <h3>
-              <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/design/$id">{item.title}</Link>
-            </h3>
-            <p>{item.summary}</p>
-            {playableMedia.length > 0 ? (
-              <div className="design-curation__media">
-                {playableMedia.map((media) => (
-                  <XVideoPlayer
-                    compact
-                    isAnimatedGif={media.type === "animated_gif"}
-                    itemTitle={item.title}
-                    key={media.videoUrl}
-                    poster={media.previewUrl ?? media.url}
-                    tweetUrl={item.source.url}
-                    videoUrl={media.videoUrl!}
-                  />
-                ))}
-              </div>
-            ) : null}
-            <StreamClipAndTags item={item} />
-          </div>
-        </article>
-      ) : detailSection === "prompts" ? (
-        <PromptStreamEntry item={item} />
-      ) : (
-        <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/curation/$id">
-          <div className="curation-home__stream-meta">
-            <time dateTime={item.collectedAt ?? item.publishedAt ?? undefined}>{formattedDate}</time>
-            <span>{item.source.platform === "x" ? `X · @${item.author.handle}` : `抖音 · ${item.author.name}`}</span>
-            {item.attachments.length > 0 ? <span>{item.attachments.join(" · ")}</span> : null}
-          </div>
-          <div className="curation-home__stream-copy">
-            <h3>{item.title}</h3>
-            <p>{item.summary}</p>
-            <StreamClipAndTags item={item} />
-          </div>
-        </Link>
-      )}
-    </li>
-  );
-}, (prev, next) =>
-  prev.item === next.item
-  && prev.variant === next.variant
-  && prev.detailSection === next.detailSection,
-);
 
 export function CurationStream({
   apiPath,
@@ -256,6 +230,9 @@ export function CurationStream({
 }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const readIds = useReadIdSet();
+  const [density, setDensity] = useStreamDensity();
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const { appendStart, hasMore, isLoading, items, loadError, loadMore, streamRef } = useStreamFeed<
     CurationListItem,
     Record<never, never>,
@@ -270,18 +247,36 @@ export function CurationStream({
     snapshot: curationStreamSnapshot,
     storageKey: snapshotKey,
   });
+  const visibleItems = useMemo(
+    () => (unreadOnly ? items.filter((item) => !readIds.has(item.id)) : items),
+    [items, readIds, unreadOnly],
+  );
 
   return (
     <div ref={wrapperRef}>
-      <CurationDateToolbar filter={filter} items={items} sectionLabel={sectionLabel} wrapperRef={wrapperRef} />
-      <ol className="curation-home__stream" ref={streamRef}>
-        {items.map((item, index) => {
+      <CurationDateToolbar
+        density={density}
+        filter={filter}
+        items={visibleItems}
+        onToggleDensity={() => setDensity(density === "compact" ? "specimen" : "compact")}
+        onToggleUnreadOnly={() => setUnreadOnly((value) => !value)}
+        sectionLabel={sectionLabel}
+        unreadOnly={unreadOnly}
+        wrapperRef={wrapperRef}
+      />
+      <ol
+        className={density === "compact" ? `curation-home__stream ${uxStyles.compactList}` : "curation-home__stream"}
+        data-density={density}
+        ref={streamRef}
+      >
+        {visibleItems.map((item, index) => {
           const isAppended = index >= appendStart;
           // 首屏条目随 SSR 静态输出；只有无限滚动追加的条目播放入场阶梯动画。
           return (
             <CurationStreamItem
               animateMount={isAppended && !reduceMotion}
               detailSection={detailSection}
+              isRead={readIds.has(item.id)}
               item={item}
               key={item.id}
               mountDelay={isAppended ? staggerDelay(index - appendStart) : 0}
@@ -291,81 +286,15 @@ export function CurationStream({
         })}
         <li aria-live="polite" className="curation-home__stream-status">
           <StreamLoadStatus isLoading={isLoading} loadError={loadError} loadMore={loadMore} />
-          {!hasMore && !loadError ? <span>{items.length === 0 ? emptyLabel : loadedAllLabel}</span> : null}
+          {!hasMore && !loadError ? (
+            <span>
+              {visibleItems.length === 0
+                ? unreadOnly && items.length > 0 ? "当前已加载条目均已读。" : emptyLabel
+                : loadedAllLabel}
+            </span>
+          ) : null}
         </li>
       </ol>
     </div>
-  );
-}
-
-/** 两种列表变体共用的剪报摘录 + 标签行；判断正文之外的原声音登记。 */
-function StreamClipAndTags({ item }: { item: CurationListItem }) {
-  return <>
-    {item.text.trim() ? (
-      <blockquote className="curation-home__stream-clip">
-        <p>{formatCurationClip(item.text)}</p>
-      </blockquote>
-    ) : null}
-    {item.tags.length > 0 ? <p className="curation-home__stream-tags">{item.tags.join(" · ")}</p> : null}
-  </>;
-}
-
-/**
- * 提示词条目是「摘录」，不是「判断」：正文本身是主角，效果图前置，并可就地复制。
- * 解析只留一句用途说明，详情仍是完整解析与追评。
- */
-function PromptStreamEntry({ item }: { item: CurationListItem }) {
-  const photos = item.media.filter((media) => media.type === "photo").slice(0, 3);
-  const clip = item.text.trim();
-  // 中位长度约 300 字，长条目折叠到 12 行，避免单条霸屏；复制始终是全文。
-  const collapsible = clip.length > PROMPT_CLIP_LIMIT;
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <article className="prompt-entry">
-      <div className="curation-home__stream-meta">
-        <time dateTime={item.collectedAt ?? item.publishedAt ?? undefined}>{formatCurationDate(item)}</time>
-        <span>{`X · @${item.author.handle}`}</span>
-        {item.attachments.length > 0 ? <span>{item.attachments.join(" · ")}</span> : null}
-      </div>
-      <div className="curation-home__stream-copy">
-        <h3>
-          <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/prompts/$id">{item.title}</Link>
-        </h3>
-        <p className="prompt-entry__summary">{item.summary}</p>
-        {clip ? (
-          <div className="prompt-entry__prompt">
-            <pre data-collapsed={collapsible && !expanded ? "true" : undefined}>{clip}</pre>
-            {collapsible ? (
-              <button
-                aria-expanded={expanded}
-                className="prompt-copy"
-                onClick={() => setExpanded((value) => !value)}
-                type="button"
-              >
-                {expanded ? "收起" : "展开全部"}
-              </button>
-            ) : null}
-            <CopyPromptButton text={clip} />
-          </div>
-        ) : null}
-        {photos.length > 0 ? (
-          <div className="prompt-entry__media">
-            {photos.map((media) => (
-              <a href={media.url} key={media.url} rel="noreferrer noopener" target="_blank">
-                {/* eslint-disable-next-line @next/next/no-img-element -- 外部推文媒体直链 */}
-                <img
-                  alt={`${item.title} 的效果图`}
-                  height={media.height ?? undefined}
-                  loading="lazy"
-                  src={media.url}
-                  width={media.width ?? undefined}
-                />
-              </a>
-            ))}
-          </div>
-        ) : null}
-        {item.tags.length > 0 ? <p className="curation-home__stream-tags">{item.tags.join(" · ")}</p> : null}
-      </div>
-    </article>
   );
 }

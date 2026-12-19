@@ -3,10 +3,11 @@ import * as Schema from "effect/Schema";
 import { OperationError } from "@site/effect";
 import { errorMessage, externalUrl, requestWithCancel, SITE_ORIGIN } from "./platform";
 
-export type Section = "ai-news" | "curation" | "design" | "douyin" | "open-source";
+export type Section = "ai-news" | "curation" | "prompts" | "design" | "douyin" | "open-source";
 export const sections: { id: Section; label: string }[] = [
   { id: "ai-news", label: "每日动态" },
   { id: "curation", label: "每日关注" },
+  { id: "prompts", label: "提示词" },
   { id: "design", label: "设计收藏" },
   { id: "douyin", label: "抖音收藏" },
   { id: "open-source", label: "开源关注" },
@@ -17,6 +18,7 @@ export type Detail = {
   title: string; meta: string; summary: string; text: string; tags: string[];
   media: { url: string; previewUrl: string; videoUrl: string; width: number | null; height: number | null }[];
   sourceUrl: string; websiteUrl: string; reason: string;
+  translation: string; quoteTranslation: string; isPrompt: boolean;
 };
 
 const Id = Schema.String.check(Schema.isMinLength(1));
@@ -36,6 +38,10 @@ const Curation = Schema.Struct({
     width: Schema.optionalKey(Schema.NullOr(Schema.Number)), height: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   })),
   design: Schema.optionalKey(Schema.NullOr(Schema.Struct({ reason: Schema.String }))),
+  prompt: Schema.optionalKey(Schema.NullOr(Schema.Struct({
+    translation: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    quoteTranslation: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  }))),
 });
 const OpenSource = Schema.Struct({
   slug: Id, repository: Schema.String, sourceSummary: Schema.String, checkedAt: Schema.String,
@@ -83,16 +89,27 @@ function openSourceRow(item: typeof OpenSource.Type): FeedRow {
 
 const feedPage = Effect.fn("Feed.page")(function* (section: Section, offset: number, registerCancel: (cancel: () => void) => void) {
   const path = `/api/${section}?offset=${offset}&limit=${section === "ai-news" ? 50 : 20}`;
-  if (section === "ai-news") {
-    const result = yield* requestWithCancel(path, page(News), SITE_ORIGIN, registerCancel);
-    return { ...result, rows: result.items.map(newsRow) };
+  switch (section) {
+    case "ai-news": {
+      const result = yield* requestWithCancel(path, page(News), SITE_ORIGIN, registerCancel);
+      return { ...result, rows: result.items.map(newsRow) };
+    }
+    case "open-source": {
+      const result = yield* requestWithCancel(path, page(OpenSource), SITE_ORIGIN, registerCancel);
+      return { ...result, rows: result.items.map(openSourceRow) };
+    }
+    case "curation":
+    case "prompts":
+    case "design":
+    case "douyin": {
+      const result = yield* requestWithCancel(path, page(Curation), SITE_ORIGIN, registerCancel);
+      return { ...result, rows: result.items.map(curationRow) };
+    }
+    default: {
+      const _exhaustive: never = section;
+      return yield* Effect.fail(new OperationError("feed.section", new Error(`未知栏目：${String(_exhaustive)}`)));
+    }
   }
-  if (section === "open-source") {
-    const result = yield* requestWithCancel(path, page(OpenSource), SITE_ORIGIN, registerCancel);
-    return { ...result, rows: result.items.map(openSourceRow) };
-  }
-  const result = yield* requestWithCancel(path, page(Curation), SITE_ORIGIN, registerCancel);
-  return { ...result, rows: result.items.map(curationRow) };
 });
 
 export function createFeed(section: Section, onChange: (state: FeedState) => void) {
@@ -161,25 +178,41 @@ function videoUrl(platform: string, value: string | null): string {
 
 export const detailFor = Effect.fn("Content.detail")(function* (section: Section, id: string, supplied?: FeedRow): Effect.fn.Return<Detail, OperationError | Schema.SchemaError> {
   const websiteUrl = `${SITE_ORIGIN}/${section}/${encodeURIComponent(id)}`;
-  if (section === "ai-news") {
-    const { item } = yield* requestWithCancel(`/api/ai-news/${encodeURIComponent(id)}`, Schema.Struct({ item: NewsDetail }));
-    return { title: item.title, meta: join(item.sourceName, dateLabel(item.publishedAt), categories[item.category] ?? item.category, item.selected ? "精选" : ""), summary: item.summary, text: "", reason: item.reason, tags: [], media: [], sourceUrl: externalUrl(item.url), websiteUrl };
+  switch (section) {
+    case "ai-news": {
+      const { item } = yield* requestWithCancel(`/api/ai-news/${encodeURIComponent(id)}`, Schema.Struct({ item: NewsDetail }));
+      return { title: item.title, meta: join(item.sourceName, dateLabel(item.publishedAt), categories[item.category] ?? item.category, item.selected ? "精选" : ""), summary: item.summary, text: "", reason: item.reason, tags: [], media: [], sourceUrl: externalUrl(item.url), websiteUrl, translation: "", quoteTranslation: "", isPrompt: false };
+    }
+    case "open-source": {
+      const row = supplied ?? takeRow(section, id);
+      if (!row || row.id !== id) return yield* Effect.fail(new OperationError("content.detail", new Error("阅读链接已失效，请返回对应栏目重新打开。")));
+      const item = yield* Schema.decodeUnknownEffect(OpenSource)(row.raw);
+      const sourceUrl = /^[\w.-]+\/[\w.-]+$/.test(item.repository) ? `https://github.com/${item.repository}` : "";
+      return { title: item.repository, meta: row.meta, summary: item.sourceSummary, text: "", tags: item.dimensions.map(dimensionLabel), media: [], sourceUrl, websiteUrl, reason: "", translation: "", quoteTranslation: "", isPrompt: false };
+    }
+    case "curation":
+    case "prompts":
+    case "design":
+    case "douyin": {
+      const row = supplied ?? takeRow(section, id);
+      if (!row || row.id !== id) return yield* Effect.fail(new OperationError("content.detail", new Error("阅读链接已失效，请返回对应栏目重新打开。")));
+      const item = yield* Schema.decodeUnknownEffect(Curation)(row.raw);
+      return {
+        title: item.title || row.title, meta: join(row.meta, row.date), summary: item.summary, text: item.text,
+        tags: [...item.tags], reason: section === "design" ? item.design?.reason ?? "" : "", websiteUrl,
+        sourceUrl: externalUrl(item.source.url),
+        translation: item.prompt?.translation?.trim() ?? "",
+        quoteTranslation: item.prompt?.quoteTranslation?.trim() ?? "",
+        isPrompt: section === "prompts",
+        media: item.media.map((media) => ({
+          url: externalUrl(media.url), previewUrl: externalUrl(media.previewUrl || media.url),
+          videoUrl: videoUrl(item.source.platform, media.videoUrl), width: media.width ?? null, height: media.height ?? null,
+        })),
+      };
+    }
+    default: {
+      const _exhaustive: never = section;
+      return yield* Effect.fail(new OperationError("content.detail", new Error(`未知栏目：${String(_exhaustive)}`)));
+    }
   }
-  const row = supplied ?? takeRow(section, id);
-  if (!row || row.id !== id) return yield* Effect.fail(new OperationError("content.detail", new Error("阅读链接已失效，请返回对应栏目重新打开。")));
-  if (section === "open-source") {
-    const item = yield* Schema.decodeUnknownEffect(OpenSource)(row.raw);
-    const sourceUrl = /^[\w.-]+\/[\w.-]+$/.test(item.repository) ? `https://github.com/${item.repository}` : "";
-    return { title: item.repository, meta: row.meta, summary: item.sourceSummary, text: "", tags: item.dimensions.map(dimensionLabel), media: [], sourceUrl, websiteUrl, reason: "" };
-  }
-  const item = yield* Schema.decodeUnknownEffect(Curation)(row.raw);
-  return {
-    title: item.title || row.title, meta: join(row.meta, row.date), summary: item.summary, text: item.text,
-    tags: [...item.tags], reason: section === "design" ? item.design?.reason ?? "" : "", websiteUrl,
-    sourceUrl: externalUrl(item.source.url),
-    media: item.media.map((media) => ({
-      url: externalUrl(media.url), previewUrl: externalUrl(media.previewUrl || media.url),
-      videoUrl: videoUrl(item.source.platform, media.videoUrl), width: media.width ?? null, height: media.height ?? null,
-    })),
-  };
 });

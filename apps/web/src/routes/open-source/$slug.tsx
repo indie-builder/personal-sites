@@ -1,8 +1,14 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
+import { useEffect } from "react";
 
+import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 import { OpenSourceDocumentTabs } from "@/components/open-source-document-tabs";
 import { DetailLoadingChrome, DetailPage, DetailTopbar, LoadingDocument } from "@/components/page-shell";
+import { SaveToShelfButton } from "@/components/reading-shelf-drawer";
+import { markItemRead } from "@/components/reading-state";
+import relatedStyles from "@/components/related-clippings.module.css";
+import { AskAboutEntryButton, SelectionAskPopover } from "@/components/selection-ask-bar";
 import styles from "@/components/open-source.module.css";
 import { canonicalLinks, entryShareMeta } from "@/lib/metadata";
 import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
@@ -70,10 +76,33 @@ function OpenSourceEntryLoading() {
 function OpenSourceEntryPage() {
   const { entry } = Route.useLoaderData();
 
+  useEffect(() => {
+    markItemRead(`os:${entry.slug}`);
+  }, [entry.slug]);
+
   return (
     <DetailPage mainClassName="curation-home curation-detail curation-open-source-detail">
       <article className="curation-detail__article curation-open-source__article">
-        <DetailTopbar backHref="/open-source" backLabel="返回开源关注" />
+        <DetailTopbar
+          actions={
+            <>
+              <CopyMarkdownButton id={entry.slug} type="open-source" />
+              <AskAboutEntryButton contextLabel={entry.repository} contextSnippet={entry.personalNote || entry.parsedMarkdown?.slice(0, 480)} scope="open-source" />
+              <SaveToShelfButton
+                item={{
+                  date: entry.evidence.checkedAt,
+                  href: `/open-source/${entry.slug}`,
+                  id: `os:${entry.slug}`,
+                  section: "开源关注",
+                  summary: entry.personalNote || undefined,
+                  title: entry.repository,
+                }}
+              />
+            </>
+          }
+          backHref="/open-source"
+          backLabel="返回开源关注"
+        />
 
         <header className="curation-detail__header">
           <h1>{entry.repository}</h1>
@@ -96,6 +125,26 @@ function OpenSourceEntryPage() {
           sourceUrl={entry.evidence.url}
         />
 
+        {entry.related && entry.related.length > 0 ? (
+          <section aria-label="延伸剪报" className={relatedStyles.relatedSection}>
+            <h2 className="curation-detail__eyebrow">延伸剪报</h2>
+            <ul className={relatedStyles.relatedList}>
+              {entry.related.map((related) => (
+                <li className={relatedStyles.relatedItem} key={related.id}>
+                  <Link className={relatedStyles.relatedLink} to={related.href}>
+                    <span className={relatedStyles.relatedTitle}>{related.title}</span>
+                    <span className={relatedStyles.relatedMeta}>
+                      <span>{related.sectionLabel}</span>
+                      <span className={relatedStyles.relatedReason}>{related.reason}</span>
+                      <span>{related.date}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         <footer aria-label="来源" className="curation-detail__section curation-detail__source">
           <a className="curation-detail__cta" href={entry.repositoryUrl} rel="noreferrer" target="_blank">
             在 GitHub 查看仓库
@@ -104,6 +153,7 @@ function OpenSourceEntryPage() {
           <span className="curation-detail__cta-host">{new URL(entry.repositoryUrl).host}</span>
         </footer>
       </article>
+      <SelectionAskPopover containerSelector=".curation-detail__article" contextLabel={entry.repository} scope="open-source" />
     </DetailPage>
   );
 }

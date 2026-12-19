@@ -1,0 +1,140 @@
+.topbarRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.topbarActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.streamToolbarMeta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.toolbarToggle {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.55rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--quiet);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  line-height: 1;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.toolbarToggle:hover,
+.toolbarToggle:focus-visible {
+  color: var(--ink);
+}
+
+.toolbarToggle[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 560;
+}
+
+.toolbarToggle:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.compactList :global(.curation-home__stream-clip),
+.compactList :global(.curation-home__stream-copy) > p {
+  display: none;
+}
+
+.compactList > li > a,
+.compactList > li > article {
+  padding-block: 0.7rem;
+}
+
+.compactList :global(.curation-home__stream-copy) > h3 {
+  font-size: 0.94rem;
+  font-weight: 540;
+}
+
+.readEntry > a,
+.readEntry > article {
+  opacity: 0.62;
+  transition: opacity 160ms ease;
+}
+
+.readEntry > a:hover,
+.readEntry > a:focus-visible,
+.readEntry > article:hover,
+.readEntry > article:focus-within {
+  opacity: 1;
+}
+
+.askContextBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 3%, var(--surface));
+  color: var(--ink);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.askContextLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.askContextClear {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-width: 2rem;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.askContextClear:hover,
+.askContextClear:focus-visible {
+  color: var(--ink);
+}
+
+.askContextClear:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .askContextClear {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbarToggle,
+  .readEntry > a,
+  .readEntry > article {
+    transition: none;
+  }
+}

@@ -11,6 +11,9 @@ type DetailData = {
   summary: string;
   reason: string;
   text: string;
+  translation: string;
+  quoteTranslation: string;
+  isPrompt: boolean;
   nodes: ReturnType<typeof markdown>;
   tagsText: string;
   media: MediaView[];
@@ -37,6 +40,7 @@ type DetailMethods = {
   pauseVideos(): void;
   copySource(): void;
   copyWebsite(): void;
+  copyPrompt(): void;
   copyMarkdown(): void;
   returnToFeed(): void;
   onResize(): void;
@@ -73,7 +77,7 @@ function mediaViews(media: Detail["media"], available: number): MediaView[] {
 }
 
 const detailPage: WechatMiniprogram.Page.Options<DetailData, DetailMethods> = {
-  data: { loading: true, retryable: false, error: "", citation: false, title: "", meta: "", summary: "", reason: "", text: "", nodes: [], tagsText: "", media: [], photos: [], videos: [], gridHeight: 44, sourceUrl: "", websiteUrl: "" },
+  data: { loading: true, retryable: false, error: "", citation: false, title: "", meta: "", summary: "", reason: "", text: "", translation: "", quoteTranslation: "", isPrompt: false, nodes: [], tagsText: "", media: [], photos: [], videos: [], gridHeight: 44, sourceUrl: "", websiteUrl: "" },
   _active: false,
   _section: undefined,
   _id: "",
@@ -125,6 +129,9 @@ const detailPage: WechatMiniprogram.Page.Options<DetailData, DetailMethods> = {
         summary,
         reason: detail.reason,
         text,
+        translation: detail.translation,
+        quoteTranslation: detail.quoteTranslation,
+        isPrompt: detail.isPrompt,
         nodes: markdown(text),
         tagsText: detail.tags.join(" · "),
         media,
@@ -213,6 +220,15 @@ const detailPage: WechatMiniprogram.Page.Options<DetailData, DetailMethods> = {
   copySource() { copyLink(this.data.sourceUrl); },
   copyWebsite() { copyLink(this.data.websiteUrl); },
 
+  copyPrompt() {
+    if (!this.data.text) return;
+    wx.setClipboardData({
+      data: this.data.text,
+      success: () => wx.showToast({ title: "提示词已复制", icon: "success" }),
+      fail: () => wx.showToast({ title: "复制失败，请重试", icon: "none" }),
+    });
+  },
+
   copyMarkdown() {
     const data = this.data;
     const content = [
@@ -220,6 +236,8 @@ const detailPage: WechatMiniprogram.Page.Options<DetailData, DetailMethods> = {
       data.meta,
       data.summary,
       data.text,
+      data.translation ? `## 中文译文\n\n${data.translation}` : "",
+      data.quoteTranslation ? `> ${data.quoteTranslation}` : "",
       data.reason ? `## 推荐理由\n\n${data.reason}` : "",
       data.tagsText,
       data.sourceUrl ? `原文：${data.sourceUrl}` : "",

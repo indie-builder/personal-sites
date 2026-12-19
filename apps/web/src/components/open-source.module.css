@@ -278,7 +278,7 @@
 
 .repositoryBrowserToolbar {
   padding: .85rem 0;
-  color: #5f5f63;
+  color: var(--muted);
 }
 
 .repositoryBrowserToolbar strong {
@@ -290,9 +290,9 @@
 .repositoryFileHeader a {
   display: inline-flex;
   align-items: center;
-  color: #5f5f63;
+  color: var(--muted);
   gap: .3rem;
-  text-decoration-color: #b8b8ba;
+  text-decoration-color: var(--line);
   text-underline-offset: .2em;
 }
 .repositoryBrowserToolbar a:hover,
@@ -311,7 +311,7 @@
 .repositoryBrowserLoading,
 .repositoryFileEmpty {
   margin: 0;
-  color: #737376;
+  color: var(--quiet);
   line-height: 1.65;
 }
 .repositoryBrowserNotice {
@@ -319,9 +319,9 @@
 }
 .repositoryBrowserError {
   padding: 1rem;
-  border: 1px solid #e2bcbc;
-  background: #fff7f7;
-  color: #994545;
+  border: 1px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  color: var(--ink);
 }
 .repositoryBrowserLoading {
   display: flex;
@@ -345,11 +345,91 @@
   overflow: auto;
   max-height: 38rem;
   border-right: 1px solid var(--line);
-  padding: .45rem 0;
+  background: var(--surface);
+  padding: 0;
+}
+.repositoryTreeFilter {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  padding: .45rem .55rem;
+}
+.repositoryTreeFilterRow {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0 .25rem 0 .45rem;
+}
+.repositoryTreeFilterRow:has(.repositoryFilterInput:focus-visible) {
+  border-color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.repositoryFilterIcon {
+  width: .78rem;
+  height: .78rem;
+  flex: 0 0 auto;
+  color: var(--quiet);
+}
+.repositoryFilterInput {
+  width: 100%;
+  min-width: 0;
+  min-height: 1.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: .74rem;
+  padding: .22rem 0;
+}
+.repositoryFilterInput::placeholder {
+  color: var(--quiet);
+}
+.repositoryFilterInput:focus-visible {
+  outline: 0;
+}
+.repositoryFilterClear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  transition: color 140ms ease;
+}
+.repositoryFilterClear:hover {
+  color: var(--ink);
+}
+.repositoryFilterClear svg {
+  width: .78rem;
+  height: .78rem;
+}
+.repositoryFilterCount {
+  margin: .32rem 0 0;
+  color: var(--quiet);
+  font-family: var(--font-sans);
+  font-size: .68rem;
+  line-height: 1.3;
+}
+.repositoryTreeEmpty {
+  margin: 0;
+  padding: 1rem .7rem;
+  color: var(--quiet);
+  font-size: .74rem;
+  line-height: 1.5;
 }
 .repositoryTree {
   margin: 0;
-  padding: 0;
+  padding: .35rem 0 .45rem;
   list-style: none;
 }
 .repositoryTreeItem {
@@ -359,7 +439,7 @@
   align-items: center;
   border: 0;
   background: transparent;
-  color: #5f5f63;
+  color: var(--muted);
   cursor: pointer;
   gap: .32rem;
   padding-top: .27rem;
@@ -371,7 +451,7 @@
 .repositoryTreeItem:hover,
 .repositoryTreeItem:focus-visible,
 .repositoryTreeItem[aria-current="true"] {
-  background: #f3f3f4;
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
   color: var(--ink);
   outline: 0;
 }
@@ -379,7 +459,7 @@
   width: .82rem;
   height: .82rem;
   flex: 0 0 auto;
-  color: #6f6f72;
+  color: var(--quiet);
   stroke-width: 1.55;
 }
 .repositoryTreeItem span {
@@ -387,40 +467,127 @@
 }
 .repositoryTreeItem small {
   margin-left: auto;
-  color: #767676;
+  color: var(--quiet);
   font-size: .67rem;
 }
 .repositoryFilePane {
   min-width: 0;
   overflow: auto;
   padding: .75rem 1rem;
-  background: #fcfcfc;
+  background: var(--surface);
 }
 .repositoryFileHeader {
+  flex-wrap: wrap;
+  gap: .45rem .75rem;
   padding-bottom: .7rem;
   border-bottom: 1px solid var(--line);
-  color: #5f5f63;
+  color: var(--muted);
 }
 .repositoryFileHeader code {
+  min-width: 0;
+  flex: 1 1 8rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.repositoryFileActions {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem .7rem;
+  flex: 0 1 auto;
+}
+.repositoryFileAction {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: .72rem;
+  line-height: 1.2;
+  padding: .24rem .5rem;
+  white-space: nowrap;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+.repositoryFileAction:hover {
+  border-color: color-mix(in srgb, var(--ink) 35%, var(--surface));
+  background: color-mix(in srgb, var(--ink) 3%, var(--surface));
+  color: var(--ink);
+}
+.repositoryFileAction svg {
+  width: .76rem;
+  height: .76rem;
+  flex: 0 0 auto;
 }
 .repositoryFileContent {
   overflow: auto;
   max-height: 35rem;
   margin: 0;
-  padding: 1rem 0 0;
+  padding: .75rem 0 0;
   background: transparent;
-  color: #454548;
+  color: var(--ink);
   font-size: .74rem;
   line-height: 1.65;
 }
-.repositoryFileContent code {
+.repositoryCode {
+  display: grid;
+  width: 100%;
+  min-width: max-content;
   background: transparent;
   color: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: inherit;
   padding: 0;
+}
+.repositoryCodeLine {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: stretch;
+  transition: background-color 140ms ease;
+}
+.repositoryCode[data-wide-gutter] .repositoryCodeLine {
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+}
+.repositoryCodeLine[data-selected] {
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface));
+}
+.repositoryLineNumber {
+  position: sticky;
+  left: 0;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: var(--surface);
+  color: var(--quiet);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: inherit;
+  padding: 0 .65rem 0 .35rem;
+  text-align: right;
+  user-select: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.repositoryLineNumber:hover {
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  color: var(--ink);
+}
+.repositoryCodeLine[data-selected] .repositoryLineNumber {
+  border-left-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  color: var(--ink);
+  font-weight: 600;
+}
+.repositoryLineText {
+  display: block;
+  min-height: 1.65em;
+  padding: 0 .75rem 0 .6rem;
+  white-space: pre;
+  color: var(--ink);
 }
 .repositoryFileEmpty {
   display: grid;
@@ -443,7 +610,11 @@
 /* 同特异性下源顺序取胜：降级必须排在正常声明之后才真正生效；
    repositoryTreeItem 的纯色过渡按惯例在 reduce 下保留。 */
 @media (prefers-reduced-motion: reduce) {
-  .repositoryBrowser[data-entrance] :is(.repositoryBrowserContent,.repositoryFileHeader,.repositoryFileContent,.repositoryBrowserError,.repositoryFileEmpty) {
+  .repositoryBrowser[data-entrance] :is(.repositoryBrowserContent,.repositoryFileHeader,.repositoryFileContent,.repositoryBrowserError,.repositoryFileEmpty),
+  .repositoryCodeLine,
+  .repositoryLineNumber,
+  .repositoryFileAction,
+  .repositoryFilterClear {
     transition: none;
   }
 }
@@ -457,12 +628,24 @@
     padding: .25rem 0;
   }
 
-  .documentTab {
+  .documentTab,
+  .repositoryFilterClear,
+  .repositoryFileAction,
+  .repositoryBrowserToolbar a,
+  .repositoryFileHeader a {
     display: inline-flex;
     min-width: 2.75rem;
     min-height: 2.75rem;
     align-items: center;
     justify-content: center;
+  }
+
+  .repositoryFilterInput {
+    min-height: 2.75rem;
+  }
+
+  .repositoryTreeItem {
+    min-height: 2.75rem;
   }
 
   .meta {
@@ -493,7 +676,10 @@
 .repositoryTreeItem:focus-visible,
 .repositoryBrowserToolbar a:focus-visible,
 .repositoryFileHeader a:focus-visible,
+.repositoryFileAction:focus-visible,
+.repositoryFilterClear:focus-visible,
+.repositoryLineNumber:focus-visible,
 .documentTab:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -3px;
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }

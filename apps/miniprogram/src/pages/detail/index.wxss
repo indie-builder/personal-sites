@@ -6,6 +6,8 @@
 .citation-notice { display: block; margin-top: 28px; font-size: 13px; }
 .citation-empty { display: block; margin-top: 20px; }
 .recommendation { padding-left: 16px; border-left: 1px solid var(--line); }
+.translation-note { display: block; margin-bottom: 10px; }
+.quote-translation { margin-top: 12px; padding-left: 14px; border-left: 1px solid var(--line); color: var(--muted); }
 .media-list { margin-top: 28px; }
 .media-item { margin-bottom: 18px; }
 .detail-video { width: 100%; height: auto; }

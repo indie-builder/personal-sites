@@ -1,8 +1,13 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { domAnimation, LazyMotion } from "motion/react";
 
+import { ArchiveAtlasDrawer } from "@/components/archive-atlas-drawer";
+import { KeyboardNavigation } from "@/components/keyboard-navigation";
+import { MediaLightbox } from "@/components/media-lightbox";
 import { OpeningLoader } from "@/components/opening-loader";
+import { ReadingShelfDrawer } from "@/components/reading-shelf-drawer";
 import { RouteError, RouteNotFound } from "@/components/route-fallbacks";
+import { SiteSearchPalette } from "@/components/site-search-palette";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 import "../globals.css";
@@ -62,6 +67,11 @@ function RootComponent() {
           <div id="site-canvas">
             <Outlet />
           </div>
+          <SiteSearchPalette />
+          <ArchiveAtlasDrawer />
+          <ReadingShelfDrawer />
+          <MediaLightbox />
+          <KeyboardNavigation />
         </LazyMotion>
         <Scripts />
       </body>

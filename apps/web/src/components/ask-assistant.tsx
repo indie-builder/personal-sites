@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { subscribeAskLaunch, type AskLaunchPayload } from "./ask-bridge";
 import { AssistantSprite, SpriteWalker } from "./assistant-sprite";
 import { STREAM_EASE_CSS } from "./motion-tokens";
 import styles from "./ask-assistant.module.css";
@@ -18,6 +19,8 @@ export function AskAssistant() {
   // 时冻结——Radix 按 modal 在两个组件类型间二选一，开着切换会整体重挂
   // Content 子树（丢对话草稿、甩出焦点、重放入场动画），重开才采用新判定。
   const [compact, setCompact] = useState(false);
+  const [pendingLaunch, setPendingLaunch] = useState<{ id: number; payload: AskLaunchPayload } | null>(null);
+  const launchSequence = useRef(0);
   const restoreFocusAfterEntry = useRef(false);
   const emergence = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -65,6 +68,19 @@ export function AskAssistant() {
   }, [entered]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  useEffect(() => subscribeAskLaunch((payload) => {
+    launchSequence.current += 1;
+    setPendingLaunch({ id: launchSequence.current, payload });
+    clearTimeout(timer.current);
+    setInstant(true);
+    setCompact(matchMedia("(max-width: 900px)").matches);
+    setPhase("open");
+  }), []);
+
+  const clearPendingLaunch = useCallback((id: number) => {
+    setPendingLaunch((current) => (current?.id === id ? null : current));
+  }, []);
   useLayoutEffect(() => {
     const canvas = document.getElementById("site-canvas");
     if (!canvas) return;
@@ -148,9 +164,14 @@ export function AskAssistant() {
   }
 
   const restoreFocus = useCallback(() => {
-    if (trigger.current && !trigger.current.disabled) {
+    const button = trigger.current;
+    if (!button || button.getClientRects().length === 0) {
       restoreFocusAfterEntry.current = false;
-      trigger.current.focus({ preventScroll: true });
+      return;
+    }
+    if (!button.disabled) {
+      restoreFocusAfterEntry.current = false;
+      button.focus({ preventScroll: true });
     } else {
       restoreFocusAfterEntry.current = true;
     }
@@ -178,9 +199,11 @@ export function AskAssistant() {
           <AskDialog
             compact={compact}
             instant={instant}
+            launch={pendingLaunch}
             open={shown}
             phase={phase}
             onClose={close}
+            onConsumeLaunch={clearPendingLaunch}
             onRestoreFocus={restoreFocus}
           />
         </Suspense>
