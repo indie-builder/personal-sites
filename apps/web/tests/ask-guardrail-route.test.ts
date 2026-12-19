@@ -98,3 +98,36 @@ it("ignores forged x-real-ip outside Vercel and prefers x-vercel-forwarded-for o
   await request({ "x-vercel-forwarded-for": "203.0.113.7", "x-real-ip": "198.51.100.9" });
   expect(mocks.rateLimit).toHaveBeenLastCalledWith("203.0.113.7");
 });
+
+it("rejects oversized request bodies with 413 and no-store before JSON parsing", async () => {
+  const byHeader = await POST({
+    request: new Request("http://localhost/api/ask", {
+      body: JSON.stringify({ conversationId: "c".repeat(20), question: "你好", scope: "all", visitorId: "v".repeat(20) }),
+      headers: { "content-length": "16385", "content-type": "application/json" },
+      method: "POST",
+    }),
+  });
+  expect(byHeader.status).toBe(413);
+  expect(byHeader.headers.get("cache-control")).toBe("no-store");
+  expect((await byHeader.json()).error).toContain("请求体过大");
+
+  const oversizedBody = JSON.stringify({
+    conversationId: "c".repeat(20),
+    question: "字".repeat(6_000),
+    scope: "all",
+    visitorId: "v".repeat(20),
+  });
+  expect(Buffer.byteLength(oversizedBody, "utf8")).toBeGreaterThan(16_384);
+  const byActualBytes = await POST({
+    request: new Request("http://localhost/api/ask", {
+      body: oversizedBody,
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    }),
+  });
+  expect(byActualBytes.status).toBe(413);
+  expect(byActualBytes.headers.get("cache-control")).toBe("no-store");
+  expect((await byActualBytes.json()).error).toContain("请求体过大");
+  expect(mocks.guardrail).not.toHaveBeenCalled();
+  expect(mocks.searched).not.toHaveBeenCalled();
+});

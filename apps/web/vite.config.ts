@@ -29,7 +29,12 @@ export default defineConfig({
       // 全站安全响应头与 /images 静态缓存（原 next.config headers()）。
       routeRules: {
         "/**": { headers: SECURITY_HEADERS },
-        "/images/**": { headers: { "Cache-Control": STATIC_IMAGE_CACHE_CONTROL } },
+        "/images/**": {
+          headers: {
+            "Cache-Control": STATIC_IMAGE_CACHE_CONTROL,
+            "Cross-Origin-Resource-Policy": "same-origin",
+          },
+        },
       },
     }),
     // Tailwind v4 走原生 Vite 插件：PostCSS 方案在 SSR 环境会把 @import "tailwindcss" 解析成相对路径。

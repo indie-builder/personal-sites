@@ -33,10 +33,6 @@ test-results/
 /video-promo/
 # Third-party skill installs stay on disk but out of git (vendor tooling, not
 # authored code); restore path documented in docs/agents/skills.md.
-# video-shotcraft: 50M of demo/gallery assets.
-/.agents/skills/video-shotcraft/
-/.claude/skills/video-shotcraft
-/.pi/skills/video-shotcraft
 # impeccable: ~67k lines of vendored design/detector tooling (v4.1.1).
 /.agents/skills/impeccable/
 /.claude/skills/impeccable
