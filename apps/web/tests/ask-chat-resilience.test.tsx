@@ -1,8 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { TextDecoderStream } from "node:stream/web";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AskChat } from "@/components/ask-chat";
 import { ASK_CHAT_DRAFT_STORAGE_KEY, ASK_CHAT_STORAGE_KEY, readAskChatSnapshot } from "@/components/ask-chat-snapshot";
+import { createMockAskStream } from "./support/ask-ui-stream";
 
 const source = {
   content: "公开关注资料", id: "source-1", publishedAt: null, scope: "daily",
@@ -14,21 +16,15 @@ function openuiText(text: string) {
 }
 
 describe("AskChat interrupted reading and session continuity", () => {
-  let stream: ReadableStreamDefaultController<Uint8Array>;
+  const mockStream = createMockAskStream();
   const fetchMock = vi.fn();
 
   beforeEach(() => {
     window.sessionStorage.clear();
     window.localStorage.clear();
-    fetchMock.mockReset().mockImplementation((_url: string, init: RequestInit) => Promise.resolve(new Response(
-      new ReadableStream<Uint8Array>({
-        start(controller) {
-          stream = controller;
-          init.signal?.addEventListener("abort", () => controller.error(new DOMException("Aborted", "AbortError")));
-        },
-      }),
-    )));
+    fetchMock.mockReset().mockImplementation(mockStream.fetchResponse);
     vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("TextDecoderStream", TextDecoderStream);
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
       addEventListener: vi.fn(), removeEventListener: vi.fn(), matches: query.includes("reduced-motion"), media: query,
     })));
@@ -52,9 +48,7 @@ describe("AskChat interrupted reading and session continuity", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   }
 
-  async function emit(event: string, data: unknown) {
-    await act(async () => stream.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)));
-  }
+  const emit = mockStream.emit;
 
   it("reuses random anonymous identity and conversation after reopening the drawer", async () => {
     const view = render(<AskChat />);
@@ -63,7 +57,7 @@ describe("AskChat interrupted reading and session continuity", () => {
     expect(first.visitorId).toMatch(/^[0-9a-f-]{36}$/);
     expect(first.conversationId).toMatch(/^[0-9a-f-]{36}$/);
     expect(first.visitorId).not.toBe(first.conversationId);
-    await act(async () => stream.close());
+    await mockStream.close();
     await waitFor(() => expect(screen.getByRole("button", { name: "发送问题" })).toBeTruthy());
     view.unmount();
 
@@ -86,7 +80,7 @@ describe("AskChat interrupted reading and session continuity", () => {
       expect(first.visitorId).toMatch(/^[0-9a-f-]{36}$/);
       expect(first.conversationId).toMatch(/^[0-9a-f-]{36}$/);
       await emit("error", { message: "回答中断，请重试。" });
-      await act(async () => stream.close());
+      await mockStream.close();
       fireEvent.click(await screen.findByRole("button", { name: "重新提问" }));
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
       const next = JSON.parse(String(fetchMock.mock.calls[1][1].body));
@@ -102,18 +96,18 @@ describe("AskChat interrupted reading and session continuity", () => {
     render(<AskChat />);
     await sendQuestion();
     await emit("text", { delta: 'root = Stack([TextContent("## 进展\\n\\n这是**重点' });
-    expect(screen.getByRole("heading", { name: "进展" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "进展" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "停止生成" })).toBeTruthy();
 
     await emit("text", { delta: '**。\\n\\n- 第一项\\n- 第二项\\n\\n```ts\\nconst ready = true;\\n```")])' });
-    expect(screen.getByText("重点").tagName).toBe("STRONG");
+    expect((await screen.findByText("重点")).tagName).toBe("STRONG");
     expect(screen.getByText("第一项").tagName).toBe("LI");
     expect(document.querySelector("pre code")?.textContent).toContain("const ready = true;");
     await emit("sources", { sources: [source] });
     expect(screen.queryByRole("list", { name: "回答来源" })).toBeNull();
 
     await emit("done", {});
-    await act(async () => stream.close());
+    await mockStream.close();
     const summary = await screen.findByText("参考资料 · 1 篇");
     expect(summary.closest("details")?.open).toBe(false);
     fireEvent.click(summary);
@@ -131,7 +125,7 @@ describe("AskChat interrupted reading and session continuity", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).format).toBe("openui");
     await emit("text", { delta: 'root = Stack([TextContent("回答"), Buttons([Button("继续了解", Action([@ToAssistant("详细介绍工程经历")]))])])' });
     await emit("done", {});
-    await act(async () => stream.close());
+    await mockStream.close();
     fireEvent.change(screen.getByRole("textbox", { name: "输入问题" }), { target: { value: "保留我的草稿" } });
     fireEvent.click(screen.getByRole("button", { name: "继续了解" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -144,7 +138,7 @@ describe("AskChat interrupted reading and session continuity", () => {
     await sendQuestion();
     await emit("text", { delta: "not a valid program" });
     await emit("done", {});
-    await act(async () => stream.close());
+    await mockStream.close();
     expect((await screen.findByRole("alert")).textContent).toContain("回答未能完整显示");
     expect(screen.queryByText("not a valid program")).toBeNull();
   });
@@ -154,6 +148,7 @@ describe("AskChat interrupted reading and session continuity", () => {
     await sendQuestion();
     await emit("sources", { sources: [source] });
     await emit("text", { delta: 'root = Stack([TextContent("已经收到的部分回答。")])' });
+    expect(await screen.findByText("已经收到的部分回答。")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "停止生成" }));
 
     expect(await screen.findByText("已停止生成。")).toBeTruthy();
@@ -169,7 +164,7 @@ describe("AskChat interrupted reading and session continuity", () => {
     await sendQuestion();
     await emit("text", { delta: 'root = Stack([TextContent("先完成的部分。")])' });
     await emit("error", { message: "回答中断，请重试。" });
-    await act(async () => stream.close());
+    await mockStream.close();
 
     expect(await screen.findByText("先完成的部分。")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("回答中断，请重试。");
@@ -344,7 +339,7 @@ describe("AskChat interrupted reading and session continuity", () => {
     const view = render(<AskChat />);
     await sendQuestion();
     await emit("text", { delta: 'root = Stack([TextContent("关页前收到的部分回答。")])' });
-    expect(screen.getByText("关页前收到的部分回答。")).toBeTruthy();
+    expect(await screen.findByText("关页前收到的部分回答。")).toBeTruthy();
     view.unmount();
 
     render(<AskChat />);

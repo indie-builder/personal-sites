@@ -1,13 +1,60 @@
 "use client";
 
+import { EventType, vercelAIAdapter } from "@openuidev/react-headless";
 import { Effect } from "effect";
 import { io } from "@site/effect";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { readAskChatSnapshot, writeAskChatDraft, writeAskChatMessages, type ChatMessage } from "@/components/ask-chat-snapshot";
-import { applyStreamEvent, parseEvents } from "@/components/ask-sse";
-import { askIdPattern } from "@/lib/ask-types";
+import { ASK_SOURCES_TOOL_NAME, askIdPattern, type AskSource } from "@/lib/ask-types";
+
+const askStreamAdapter = vercelAIAdapter();
+
+function withAbortableBody(response: Response, signal: AbortSignal): Response {
+  const source = response.body!.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const abort = () => {
+        void source.cancel().catch(() => {});
+        try {
+          controller.close();
+        } catch {}
+      };
+      if (signal.aborted) {
+        abort();
+        return;
+      }
+      signal.addEventListener("abort", abort, { once: true });
+      try {
+        while (true) {
+          const { done, value } = await source.read();
+          if (signal.aborted) break;
+          if (done) {
+            try {
+              controller.close();
+            } catch {}
+            break;
+          }
+          controller.enqueue(value);
+        }
+      } catch (error) {
+        if (!signal.aborted) controller.error(error);
+      } finally {
+        signal.removeEventListener("abort", abort);
+        source.releaseLock();
+      }
+    },
+    cancel(reason) {
+      return source.cancel(reason).catch(() => {});
+    },
+  });
+  return new Response(body, {
+    headers: response.headers,
+    status: response.status,
+    statusText: response.statusText,
+  });
+}
 
 function readOrCreateId(storageName: "localStorage" | "sessionStorage", key: string) {
   const id = crypto.randomUUID();
@@ -110,27 +157,66 @@ export function useAskConversation(onStarted: () => void) {
               );
             }
 
-            const reader = yield* Effect.acquireRelease(
-              Effect.sync(() => response.body!.getReader()),
-              (reader) =>
-                io("ask.cancel", () => reader.cancel()).pipe(
-                  Effect.catch(() => Effect.void),
-                  Effect.ensuring(Effect.sync(() => reader.releaseLock())),
-                ),
+            const iterable = askStreamAdapter.parse(withAbortableBody(response, controller.signal));
+            const iterator = yield* Effect.acquireRelease(
+              Effect.sync(() => iterable[Symbol.asyncIterator]()),
+              (active) =>
+                io("ask.cancel", async () => {
+                  await active.return?.();
+                }).pipe(Effect.catch(() => Effect.void)),
             );
-            const decoder = new TextDecoder();
-            let buffer = "";
+            const sourcesToolCallIds = new Set<string>();
             while (true) {
-              const { done, value } = yield* io("ask.read", () => reader.read());
-              buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
-              const parsed = parseEvents(buffer);
-              buffer = parsed.remainder;
-              for (const item of parsed.events) {
-                updateAssistant(assistantId, (message) => applyStreamEvent(message, item));
+              const { done, value: event } = yield* io("ask.read", () => iterator.next());
+              if (controller.signal.aborted || done) break;
+              switch (event.type) {
+                case EventType.TEXT_MESSAGE_CONTENT:
+                  if (event.delta) {
+                    updateAssistant(assistantId, (message) => ({
+                      ...message,
+                      content: `${message.content}${event.delta}`,
+                    }));
+                  }
+                  break;
+                case EventType.TOOL_CALL_START:
+                  if (event.toolCallName === ASK_SOURCES_TOOL_NAME) sourcesToolCallIds.add(event.toolCallId);
+                  break;
+                case EventType.TOOL_CALL_RESULT: {
+                  if (!sourcesToolCallIds.has(event.toolCallId)) break;
+                  let parsed: unknown = null;
+                  try {
+                    parsed = JSON.parse(event.content);
+                  } catch {
+                    break;
+                  }
+                  if (Array.isArray(parsed)) {
+                    updateAssistant(assistantId, (message) => ({
+                      ...message,
+                      citations: parsed as AskSource[],
+                    }));
+                  }
+                  break;
+                }
+                case EventType.RUN_ERROR: {
+                  const message = typeof event.message === "string" && event.message
+                    ? event.message
+                    : "回答暂时不可用，请稍后重试。";
+                  updateAssistant(assistantId, (current) => ({
+                    ...current,
+                    interruption: { kind: "error", message },
+                    isComplete: true,
+                  }));
+                  break;
+                }
               }
-              if (done) break;
             }
-            updateAssistant(assistantId, (message) => ({ ...message, isComplete: true }));
+            updateAssistant(assistantId, (current) => controller.signal.aborted
+              ? {
+                  ...current,
+                  interruption: { kind: "stopped", message: "已停止生成。" },
+                  isComplete: true,
+                }
+              : { ...current, isComplete: true });
           }),
         ),
         { signal: controller.signal },

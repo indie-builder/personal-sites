@@ -1,6 +1,9 @@
 // @vitest-environment node
+import { EventType, vercelAIAdapter } from "@openuidev/react-headless";
 import { Effect } from "effect";
 import { beforeEach, expect, it, vi } from "vitest";
+
+import { ASK_SOURCES_TOOL_NAME } from "@/lib/ask-types";
 
 const mocks = vi.hoisted(() => ({ answer: vi.fn(), sources: [] as unknown[] }));
 vi.mock("@/lib/ask-guardrail.server", async (importOriginal) => ({
@@ -34,23 +37,47 @@ it.each([undefined, "openui"])("formats the no-results response for %s without c
   expect(text.includes("root = Stack")).toBe(format === "openui");
   expect(text).toContain("现有公开资料不足以确认");
   if (format === "openui") {
+    expect(response.headers.get("x-vercel-ai-ui-message-stream")).toBe("v1");
     expect(text).toContain("补充相关背景");
     expect(text).not.toContain("检索范围");
+    expect(text.indexOf('"type":"text-delta"')).toBeLessThan(text.indexOf(`"toolName":"${ASK_SOURCES_TOOL_NAME}"`));
+    expect(text.indexOf(`"toolName":"${ASK_SOURCES_TOOL_NAME}"`)).toBeLessThan(text.indexOf("data: [DONE]"));
   } else {
     expect(text).toContain("切换检索范围");
     expect(text).not.toContain("补充相关背景");
+    expect(text.indexOf("event: text")).toBeLessThan(text.indexOf("event: sources"));
+    expect(text.indexOf("event: sources")).toBeLessThan(text.indexOf("event: done"));
   }
-  expect(text.indexOf("event: text")).toBeLessThan(text.indexOf("event: sources"));
-  expect(text.indexOf("event: sources")).toBeLessThan(text.indexOf("event: done"));
   expect(mocks.answer).not.toHaveBeenCalled();
 });
 
-it.each([undefined, "openui"])("preserves the requested output format and SSE order for %s", async (format) => {
+it.each([undefined, "openui"])("preserves the requested output format and stream order for %s", async (format) => {
   mocks.sources = [{ id: "public-source", title: "公开来源" }];
   const response = await POST({ request: request(format) });
-  const text = await response.text();
+  const text = await response.clone().text();
   expect(mocks.answer).toHaveBeenCalledWith(format);
-  expect(text.includes("root = Stack")).toBe(format === "openui");
+  if (format === "openui") {
+    expect(response.headers.get("x-vercel-ai-ui-message-stream")).toBe("v1");
+    expect(text.includes("root = Stack")).toBe(true);
+    expect(text.indexOf('"type":"text-delta"')).toBeLessThan(text.indexOf(`"toolName":"${ASK_SOURCES_TOOL_NAME}"`));
+    expect(text.indexOf(`"toolName":"${ASK_SOURCES_TOOL_NAME}"`)).toBeLessThan(text.indexOf("data: [DONE]"));
+
+    const events = [];
+    for await (const event of vercelAIAdapter().parse(response)) {
+      events.push(event);
+    }
+    const textContent = events
+      .filter((event) => event.type === EventType.TEXT_MESSAGE_CONTENT)
+      .map((event) => event.delta)
+      .join("");
+    expect(textContent).toBe('root = Stack([TextContent("回答")])');
+    const sourceStart = events.find((event) => event.type === EventType.TOOL_CALL_START);
+    expect(sourceStart?.toolCallName).toBe(ASK_SOURCES_TOOL_NAME);
+    const sourceResult = events.find((event) => event.type === EventType.TOOL_CALL_RESULT);
+    expect(sourceResult && JSON.parse(sourceResult.content)).toEqual(mocks.sources);
+    return;
+  }
+  expect(text.includes("root = Stack")).toBe(false);
   expect(text.indexOf("event: text")).toBeLessThan(text.indexOf("event: sources"));
   expect(text.indexOf("event: sources")).toBeLessThan(text.indexOf("event: done"));
 });

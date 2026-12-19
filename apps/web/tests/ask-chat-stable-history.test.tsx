@@ -1,3 +1,4 @@
+import { TextDecoderStream } from "node:stream/web";
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -5,6 +6,7 @@ import { AskChat } from "@/components/ask-chat";
 import { ASK_CHAT_STORAGE_KEY } from "@/components/ask-chat-snapshot";
 
 import { useAskConversation } from "@/components/use-ask-conversation";
+import { createMockAskStream } from "./support/ask-ui-stream";
 
 // Count renders while keeping the real OpenUI renderer.
 const rendererInstances = vi.hoisted(() => new Map<string, number>());
@@ -40,22 +42,16 @@ function seedCompletedConversation(failed = false) {
 }
 
 describe("AskChat stable historical message rendering", () => {
-  let stream: ReadableStreamDefaultController<Uint8Array>;
+  const mockStream = createMockAskStream();
   const fetchMock = vi.fn();
 
   beforeEach(() => {
     window.sessionStorage.clear();
     window.localStorage.clear();
     rendererInstances.clear();
-    fetchMock.mockReset().mockImplementation((_url: string, init: RequestInit) => Promise.resolve(new Response(
-      new ReadableStream<Uint8Array>({
-        start(controller) {
-          stream = controller;
-          init.signal?.addEventListener("abort", () => controller.error(new DOMException("Aborted", "AbortError")));
-        },
-      }),
-    )));
+    fetchMock.mockReset().mockImplementation(mockStream.fetchResponse);
     vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("TextDecoderStream", TextDecoderStream);
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
       addEventListener: vi.fn(), removeEventListener: vi.fn(), matches: query.includes("reduced-motion"), media: query,
     })));
@@ -73,9 +69,7 @@ describe("AskChat stable historical message rendering", () => {
     window.localStorage.clear();
   });
 
-  async function emit(event: string, data: unknown) {
-    await act(async () => stream.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)));
-  }
+  const emit = mockStream.emit;
 
   it("returns submission completion and blocks synchronous duplicate requests", async () => {
     const onStarted = vi.fn();
@@ -91,13 +85,13 @@ describe("AskChat stable historical message rendering", () => {
     expect(completed).toBe(false);
     expect(onStarted).toHaveBeenCalledTimes(1);
     await act(async () => {
-      stream.close();
+      await mockStream.close();
       await completion;
     });
     expect(completed).toBe(true);
     act(() => { void result.current.submitQuestion("下一问"); });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    await act(async () => stream.close());
+    await mockStream.close();
   });
 
   it.each([false, true])("does not re-render historical answers while typing a draft (failed=%s)", async (failed) => {
@@ -128,18 +122,20 @@ describe("AskChat stable historical message rendering", () => {
     fireEvent.click(screen.getByRole("button", { name: "发送问题" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await emit("text", { delta: 'root = Stack([TextContent("第三轮' });
+    await waitFor(() => expect(rendererInstances.size).toBe(3));
     // 开始流式后取基线：此后每个流式增量只更新正在生成的回答。
     const duringStream = new Map(rendererInstances);
     const streamedId = [...duringStream.keys()].find((id) => !baselineIds.has(id));
 
     await emit("text", { delta: '正在流式输出")])' });
+    await waitFor(() => expect(screen.getByText("第三轮正在流式输出")).toBeTruthy());
     for (const [id, count] of duringStream) {
       if (id === streamedId) continue;
       expect(rendererInstances.get(id)).toBe(count);
     }
 
     await emit("done", {});
-    await act(async () => stream.close());
+    await mockStream.close();
     await waitFor(() => expect(screen.getByRole("button", { name: "发送问题" })).toBeTruthy());
     expect(screen.getByText("第三轮正在流式输出")).toBeTruthy();
     // 流式结束只允许一次真实属性变化引起的重渲染（追问回调恢复）。

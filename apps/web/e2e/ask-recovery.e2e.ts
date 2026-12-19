@@ -75,7 +75,7 @@ test("Ask conversation and unsent draft survive a full reload", async ({ app, sc
 });
 
 test("Ask stream error offers retry that resends the original question and keeps the draft", async ({ app, screen, browser }) => {
-  const sse = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  const frame = (chunk: unknown) => `data: ${JSON.stringify(chunk)}\n\n`;
   let attempt = 0;
   const requestedQuestions: string[] = [];
   await browser.route("**/api/ask", async (route) => {
@@ -85,19 +85,30 @@ test("Ask stream error offers retry that resends the original question and keeps
     ));
     if (attempt === 1) {
       await route.fulfill({
-        body: sse("text", { delta: 'root = TextContent("公开资料里没有直接答案")' })
-          + sse("error", { message: "回答暂时不可用，请稍后重试。" })
-          + sse("done", {}),
+        body: frame({ type: "start-step" })
+          + frame({ type: "text-start", id: "ask-answer" })
+          + frame({ type: "text-delta", id: "ask-answer", delta: 'root = TextContent("公开资料里没有直接答案")' })
+          + frame({ type: "text-end", id: "ask-answer" })
+          + frame({ type: "error", errorText: "回答暂时不可用，请稍后重试。" })
+          + frame({ type: "finish-step" })
+          + "data: [DONE]\n\n",
         contentType: "text/event-stream",
+        headers: { "x-vercel-ai-ui-message-stream": "v1" },
         status: 200,
       });
       return;
     }
     await route.fulfill({
-      body: sse("text", { delta: 'root = TextContent("重新整理后的完整回答")' })
-        + sse("sources", { sources: [streamedSource] })
-        + sse("done", {}),
+      body: frame({ type: "start-step" })
+        + frame({ type: "text-start", id: "ask-answer" })
+        + frame({ type: "text-delta", id: "ask-answer", delta: 'root = TextContent("重新整理后的完整回答")' })
+        + frame({ type: "text-end", id: "ask-answer" })
+        + frame({ type: "tool-input-available", toolCallId: "ask-sources", toolName: "ask_sources", input: { scope: "all" } })
+        + frame({ type: "tool-output-available", toolCallId: "ask-sources", output: [streamedSource] })
+        + frame({ type: "finish-step" })
+        + "data: [DONE]\n\n",
       contentType: "text/event-stream",
+      headers: { "x-vercel-ai-ui-message-stream": "v1" },
       status: 200,
     });
   });

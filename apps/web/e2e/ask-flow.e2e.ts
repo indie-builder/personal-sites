@@ -78,8 +78,9 @@ test("Ask retrieval status uses Motion with a static reduced state", async ({ ap
   await browser.route("**/api/ask", async (route) => {
     await responseGate;
     await route.fulfill({
-      body: "event: done\ndata: {}\n\n",
+      body: 'data: {"type":"finish-step"}\n\ndata: [DONE]\n\n',
       contentType: "text/event-stream",
+      headers: { "x-vercel-ai-ui-message-stream": "v1" },
       status: 200,
     });
   });
@@ -135,8 +136,9 @@ test("Ask retrieval status uses Motion with a static reduced state", async ({ ap
 test("assistant drawer sends without delaying the request", async ({ screen, browser }) => {
   await browser.route("**/api/ask", async (route) => {
     await route.fulfill({
-      body: "event: done\ndata: {}\n\n",
+      body: 'data: {"type":"finish-step"}\n\ndata: [DONE]\n\n',
       contentType: "text/event-stream",
+      headers: { "x-vercel-ai-ui-message-stream": "v1" },
       status: 200,
     });
   });
