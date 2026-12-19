@@ -13,6 +13,8 @@ import { searchAskDocuments } from "@/lib/ask-search.server";
 import { readAskSessionGuardrailContext, streamAskAnswer } from "@/lib/ask-session.server";
 import { askIdPattern, askScopes } from "@/lib/ask-types";
 
+const MAX_ASK_BODY_BYTES = 16_384;
+
 const sessionSchema = Schema.Struct({
   conversationId: Schema.String.check(Schema.isPattern(askIdPattern)),
   visitorId: Schema.String.check(Schema.isPattern(askIdPattern)),
@@ -24,6 +26,15 @@ const requestSchema = Schema.Struct({
   question: Schema.Trim.check(Schema.isMinLength(2)).check(Schema.isMaxLength(1_000)),
   scope: Schema.Literals(askScopes),
 });
+
+const requestBodySchema = Schema.fromJsonString(requestSchema);
+
+function payloadTooLargeResponse() {
+  return Response.json(
+    { error: "请求体过大，请精简提问内容后重试。" },
+    { headers: { "Cache-Control": "no-store" }, status: 413 },
+  );
+}
 
 // 仅在 Vercel 边缘环境下信任平台注入的客户端 IP 头；本地或直连环境忽略可伪造的代理头。
 function getClientIp(request: Request) {
@@ -60,7 +71,17 @@ export const Route = createFileRoute("/api/ask")({
           );
         }
 
-        const parsed = Schema.decodeUnknownResult(requestSchema)(await request.json().catch(() => null));
+        const contentLength = Number(request.headers.get("content-length"));
+        if (Number.isFinite(contentLength) && contentLength > MAX_ASK_BODY_BYTES) {
+          return payloadTooLargeResponse();
+        }
+
+        const rawBody = await request.text().catch(() => null);
+        if (rawBody !== null && Buffer.byteLength(rawBody, "utf8") > MAX_ASK_BODY_BYTES) {
+          return payloadTooLargeResponse();
+        }
+
+        const parsed = Schema.decodeUnknownResult(requestBodySchema)(rawBody);
         if (Result.isFailure(parsed)) return Response.json({ error: "问题、范围或浏览器会话标识无效。" }, { status: 400 });
 
         if (isAskGuardrailCircuitOpen()) {
