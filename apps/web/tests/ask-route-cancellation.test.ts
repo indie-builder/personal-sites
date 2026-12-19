@@ -46,11 +46,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.clearAllMocks());
 
-it.each([false, true])("cancelling the SSE body interrupts the producer while search is pending %s", async (blockSearch) => {
+it.each([
+  { blockSearch: false, format: undefined },
+  { blockSearch: true, format: undefined },
+  { blockSearch: false, format: "openui" },
+  { blockSearch: true, format: "openui" },
+])("cancelling the SSE body interrupts the producer while search is pending $blockSearch (format=$format)", async ({ blockSearch, format }) => {
   mocks.blockSearch = blockSearch;
   const request = new Request("http://localhost/api/ask", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ visitorId: "visitor-1234567890", conversationId: "conversation-1234567890", question: "公开资料", scope: "all" }),
+    body: JSON.stringify({ visitorId: "visitor-1234567890", conversationId: "conversation-1234567890", question: "公开资料", scope: "all", ...(format ? { format } : {}) }),
   });
   const response = await POST({ request });
   const producerSignal = await mocks.ready.promise;

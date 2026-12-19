@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createUIMessageStreamResponse, type UIMessageChunk } from "ai";
 import { Effect, Result, Schema } from "effect";
 
 import {
@@ -15,7 +16,7 @@ import {
   streamAskAnswer,
   type AskSessionCarrier,
 } from "@/lib/ask-session.server";
-import { askIdPattern, askScopes } from "@/lib/ask-types";
+import { ASK_SOURCES_TOOL_NAME, askIdPattern, askScopes } from "@/lib/ask-types";
 
 const MAX_ASK_BODY_BYTES = 16_384;
 
@@ -135,9 +136,120 @@ export const Route = createFileRoute("/api/ask")({
           return Response.json({ error: guardrailMessage(verdict.reason) }, { status: 400 });
         }
 
-        const encoder = new TextEncoder();
         const cancellation = new AbortController();
         const signal = AbortSignal.any([request.signal, cancellation.signal]);
+        if (parsed.success.format === "openui") {
+          const textId = "ask-answer";
+          const sourcesToolCallId = "ask-sources";
+          // 手动创建可取消的 ReadableStream：AI SDK createUIMessageStream({ execute })
+          // 的 cancel 不会中止 execute，客户端断连时需直接中断检索与模型生成。
+          const stream = new ReadableStream<UIMessageChunk>({
+            async start(controller) {
+              let stepStarted = false;
+              let textStarted = false;
+              let textEnded = false;
+              const ensureStepStarted = () => {
+                if (stepStarted) return;
+                stepStarted = true;
+                controller.enqueue({ type: "start-step" });
+              };
+              const ensureTextStarted = () => {
+                ensureStepStarted();
+                if (textStarted) return;
+                textStarted = true;
+                controller.enqueue({ type: "text-start", id: textId });
+              };
+              const ensureTextEnded = () => {
+                if (!textStarted || textEnded) return;
+                textEnded = true;
+                controller.enqueue({ type: "text-end", id: textId });
+              };
+              try {
+                const sources = await Effect.runPromise(searchAskDocuments(parsed.success.question, parsed.success.scope), {
+                  signal,
+                });
+                if (sources.length === 0) {
+                  const message = "现有公开资料不足以确认这个问题。你可以换一个更具体的关键词，或在问题里补充相关背景后再试。";
+                  ensureTextStarted();
+                  controller.enqueue({
+                    type: "text-delta",
+                    id: textId,
+                    delta: `root = Stack([TextContent(${JSON.stringify(message)})])`,
+                  });
+                  ensureTextEnded();
+                  controller.enqueue({
+                    type: "tool-input-available",
+                    toolCallId: sourcesToolCallId,
+                    toolName: ASK_SOURCES_TOOL_NAME,
+                    input: { scope: parsed.success.scope },
+                  });
+                  controller.enqueue({
+                    type: "tool-output-available",
+                    toolCallId: sourcesToolCallId,
+                    output: [],
+                  });
+                  controller.enqueue({ type: "finish-step" });
+                  return;
+                }
+
+                let sourcesSent = false;
+                const emitSources = () => {
+                  if (sourcesSent) return;
+                  sourcesSent = true;
+                  ensureStepStarted();
+                  ensureTextEnded();
+                  controller.enqueue({
+                    type: "tool-input-available",
+                    toolCallId: sourcesToolCallId,
+                    toolName: ASK_SOURCES_TOOL_NAME,
+                    input: { scope: parsed.success.scope },
+                  });
+                  controller.enqueue({
+                    type: "tool-output-available",
+                    toolCallId: sourcesToolCallId,
+                    output: sources,
+                  });
+                };
+                await Effect.runPromise(
+                  streamAskAnswer({
+                    conversationId: parsed.success.conversationId,
+                    format: parsed.success.format,
+                    onAnswerComplete: emitSources,
+                    onText: (delta) => {
+                      ensureTextStarted();
+                      controller.enqueue({ type: "text-delta", id: textId, delta });
+                    },
+                    prefetchedSession: sessionCarrier.snapshot,
+                    question: parsed.success.question,
+                    // 客户端断连即中止生成，不再为已离开的访客烧 token。
+                    signal,
+                    sources,
+                    visitorId: parsed.success.visitorId,
+                  }),
+                  { signal },
+                );
+                emitSources();
+                controller.enqueue({ type: "finish-step" });
+              } catch (error) {
+                if (signal.aborted) return;
+                console.error("Public ask request failed", error);
+                controller.enqueue({ type: "error", errorText: "回答暂时不可用，请稍后重试。" });
+              } finally {
+                if (!cancellation.signal.aborted) controller.close();
+              }
+            },
+            cancel(reason) {
+              cancellation.abort(reason);
+            },
+          });
+
+          return createUIMessageStreamResponse({
+            headers: { "Cache-Control": "no-cache, no-transform" },
+            stream,
+          });
+        }
+
+        const encoder = new TextEncoder();
         const stream = new ReadableStream<Uint8Array>({
           async start(controller) {
             const write = (event: string, data: unknown) => controller.enqueue(encoder.encode(sseEvent(event, data)));
@@ -146,12 +258,8 @@ export const Route = createFileRoute("/api/ask")({
                 signal,
               });
               if (sources.length === 0) {
-                const message = parsed.success.format === "openui"
-                  ? "现有公开资料不足以确认这个问题。你可以换一个更具体的关键词，或在问题里补充相关背景后再试。"
-                  : "现有公开资料不足以确认这个问题。你可以换一个更具体的关键词，或切换检索范围后再试。";
-                write("text", { delta: parsed.success.format === "openui"
-                  ? `root = Stack([TextContent(${JSON.stringify(message)})])`
-                  : message });
+                const message = "现有公开资料不足以确认这个问题。你可以换一个更具体的关键词，或切换检索范围后再试。";
+                write("text", { delta: message });
                 write("sources", { sources });
                 write("done", {});
                 return;
