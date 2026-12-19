@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@site/effect": "workspace:*",
-    "@supabase/supabase-js": "2.120.0",
+    "@supabase/supabase-js": "2.120.1",
     "better-sqlite3": "^13.2.0",
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0"

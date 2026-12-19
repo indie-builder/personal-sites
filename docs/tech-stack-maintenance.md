@@ -115,33 +115,32 @@ JS 使用 `bun outdated`、`bun audit --json` 辅助检查（Bun 无 `--prod` / 
 
 报告保持简洁，提供必要的文件或 PR 链接。版本检查失败、无补丁公告和停止维护的依赖都要保留在结果里。不要承诺会自动定期执行；需要持久调度时另行配置 GitHub Actions 等服务，复用本 SOP 的规则。
 
-## 版本基线（2026-12-06）
+## 版本基线（2026-12-19）
 
 README 只保留栈型概述。下表是本轮维护的版本快照，仅作参考；维护时仍按本文流程从仓库与官方发布源实时核对，精确依赖以各工作区 `package.json`、`bun.lock` 和 `android/gradle/libs.versions.toml` 为准。
 
 | 层 | 版本 |
 | --- | --- |
-| Web | TanStack Start 1.170.0（TanStack Router 1.170.46、Vite 8.4.1、Nitro 3.0.260903-beta）、React 19.3.1、Tailwind CSS 4.3.5、shadcn CLI 4.24.1 / `@shadcn/react` 0.3.1、Radix UI 1.8.2、Motion 15.0.1（组动画改经 `new Animation(new KeyframeEffect(...))` 合成，`open-source-motion` 同时拦截 `Element.prototype.animate` 与 `KeyframeEffect`）、Lucide 1.88.0、OpenUI Lang 1.2.1 / UI 0.20.3、Satori 0.64.3、KaTeX 0.19.1；部署在 Vercel |
-| 运行时与工程工具 | Node.js `>=24.21.0 <25`（本机 24.22.2，Vercel 24.x/26.x 均受支持，26.x LTS 留作独立主版本评估）、Bun 1.4.5（包管理器、CI 与默认脚本/测试运行时）、TypeScript 7.0.2、`@types/node` 24.19.4（对齐 Node 24 运行时）、Effect 4.2.0、Turbo 2.11.13、oxlint 1.96.0、`@shadcn/lint` 0.2.5、Portless 0.19.0；测试使用 Vitest 5.1.2、jsdom 31.0.1、Playwright 1.65.2、`e2e` 0.26.1 / `@e2e-dev/web` 0.17.2 |
-| 数据与 AI | Supabase JS 2.120.0、better-sqlite3 13.2.0、AI SDK 7.1.1 / Anthropic 4.0.115、Pi 1.8.0、Transformers.js 4.3.2、sqlite-vec 0.1.9 |
+| Web | TanStack Start 1.170.1（TanStack Router 1.171.0、Vite 8.4.4、Nitro 3.0.260903-beta）、React 19.3.1、Tailwind CSS 4.3.5（已移除未使用的 `@tailwindcss/postcss` / `postcss`）、shadcn CLI 4.24.1 / `@shadcn/react` 0.3.1、Radix UI 1.9.1、Motion 15.0.3、Lucide 1.94.0、OpenUI Lang 1.3.1 / UI 0.20.7、Satori 0.67.1、KaTeX 0.19.1、tw-animate-css 1.5.0；部署在 Vercel |
+| 运行时与工程工具 | Node.js `>=24.21.0 <25`（本机 24.22.2，Vercel 24.x/26.x 均受支持，26.x LTS 留作独立主版本评估）、Bun 1.5.0（包管理器、CI 与默认脚本/测试运行时）、TypeScript 7.1.2、`@types/node` 24.19.5（对齐 Node 24 运行时）、`@types/react` 19.3.4、Effect 4.2.1、Turbo 2.11.17、oxlint 1.98.0、`@shadcn/lint` 0.2.5、Portless 0.19.0；测试使用 Vitest 5.1.2、jsdom 31.3.0、Playwright 1.66.1、`e2e` 0.26.1 / `@e2e-dev/web` 0.17.2 |
+| 数据与 AI | Supabase JS 2.120.1、better-sqlite3 13.2.0、AI SDK 7.1.15 / Anthropic 4.0.125、Pi 1.10.0、Transformers.js 4.3.2、sqlite-vec 0.1.9 |
 | 原生客户端（Android） | AGP 9.5.3、Gradle 9.9.3、Kotlin 2.5.0、Compose BOM 2026.12.00、Lifecycle 2.11.1、kotlinx-serialization 1.13.0、OkHttp 5.5.1、Haze 2.2.0、CommonMark 0.33.0、compileSdk 37.1（minSdk 31，Android 12+）、JDK 17+ |
 | 原生客户端（iOS） | Xcode 27.0（27A266a）、Swift 6 语言模式、SwiftUI、iOS 26+，无第三方依赖 |
-| 原生客户端（微信小程序） | Effect 4.2.0、`bun-types` 1.4.5、`miniprogram-api-typings` 5.3.1、esbuild 0.28.2 |
+| 原生客户端（微信小程序） | Effect 4.2.1、`bun-types` 1.5.0、`miniprogram-api-typings` 5.3.2、esbuild 0.28.2 |
 
 ## 依赖审计遗留
 
-2026-12-06 `bun audit --json` 剩余 1 项高危告警：`zod` 3.25.76（[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)，`<4.6.6`）来自 `@openuidev/react-ui` 0.20.3 → `@openuidev/react-headless` → `@ag-ui/core` 0.0.53 精确锁定的 Zod 3 路径，Zod 3 无稳定修复版且不能跨大版本覆盖为 Zod 4。所有 Zod 4 路径已解析至 4.6.7；此前记录的 `braces` 3.0.3 告警不再出现在当前审计结果中。
+2026-12-19 `bun audit --json` 剩余 1 项高危告警：`zod` 3.25.76（[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)，`<4.6.6`）来自 `@openuidev/react-ui` 0.20.7 → `@openuidev/react-headless` → `@ag-ui/core` 0.0.53 精确锁定的 Zod 3 路径，Zod 3 无稳定修复版且不能跨大版本覆盖为 Zod 4。所有 Zod 4 路径已解析至 4.6.7；此前记录的 `braces` 3.0.3 告警不再出现在当前审计结果中。
 
 本轮补丁与再次处理条件：
 
-- 移除根 `overrides` 中的 `fflate@0.7.3 → 0.7.5`：`satori` 0.64.3 已直接依赖 `fflate` 0.7.5，无需继续覆盖。
-- `ip-address` 覆盖更新到 10.7.7（`socks` 2.8.10 仍锁定 10.7.3），`katex` 覆盖更新到 0.19.1（`rehype-katex` / `micromark-extension-math` 仍声明 0.16.47）。
-- 新增 5 项同主版本最小安全补丁覆盖，仅针对上游精确锁定受影响版本的开发/内容工具间接依赖：`cross-spawn@7.0.6 → 7.1.2`（`execa` via `shadcn`）、`fast-uri@3.1.8 → 3.1.9`（`ajv` via `e2e`/`shadcn`）、`minimatch@11.0.9 → 11.0.10`（`pi-coding-agent`）、`systeminformation@5.33.10 → 5.33.32` 与 `undici@7.29.1 → 7.30.5`（`@dotenvx/dotenvx` via `shadcn`）。上游放宽约束后优先移除。
-- `seroval`（1.8.5）、`ws`（8.23.1）、`hono` / `@hono/node-server`、`body-parser`、`qs` 及 `undici@8` 均通过直接依赖升级与锁文件刷新自然修复，未加覆盖。
+- 新增 2 项 `semver` 同主版本最小安全补丁覆盖（修复中危 ReDoS [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)）：`semver@6.3.1 → 6.3.2`、`semver@7.8.5 → 7.8.6`。上游放宽约束后优先移除。
+- 既有 7 项覆盖仍被 `bun.lock` 引用，暂保留：`cross-spawn@7.0.6 → 7.1.2`、`fast-uri@3.1.8 → 3.1.9`、`ip-address → 10.7.7`、`katex → 0.19.1`、`minimatch@11.0.9 → 11.0.10`、`systeminformation@5.33.10 → 5.33.32`、`undici@7.29.1 → 7.30.5`。
+- 清理 Next.js 迁移残留：移除 `apps/web/package.json` 未使用的 `@tailwindcss/postcss` 与 `postcss`，以及 `turbo.json` 的 `NEXT_PUBLIC_*`。
 
-Android 当前 AGP 9.5.3 / Gradle 9.9.3 高于 Kotlin 2.5.0 官方 fully-supported 矩阵上限（AGP 9.4.1、Gradle 9.8.1）。本轮 Debug 构建、JVM 单测及排版/开场帧静态检查通过；这不扩大上游支持声明，后续升级继续核对兼容矩阵。
+Android 当前 AGP 9.5.3 / Gradle 9.9.3 高于 Kotlin 2.5.0 官方 fully-supported 矩阵上限（AGP 9.4.1、Gradle 9.8.1）。本轮未触碰 Android / iOS / 本地 `video-promo/remotion`。
 
-另有两条运行时约束。Node.js 26.14.0 已成为 LTS 且 Vercel 已支持 26.x，本机当前仍运行 24.22.2，保持 `engines.node` 为 `>=24.21.0 <25`、待本机升级 Node 26 后再单独评估主版本上界。Nitro 官方 `latest` 仍为预发布版本（`3.0.261103-rc`），TypeScript 7.1 仍在 beta/rc，均暂缓。`@steipete/bird` 0.8.0 已停止维护且无新版，按既有授权保留。
+另有两条运行时约束。Node.js 26 LTS 已发布且 Vercel 已支持 26.x，本机当前仍运行 24.22.2，保持 `engines.node` 为 `>=24.21.0 <25` 与 `@types/node` 24.x，待本机升级 Node 26 后再单独评估主版本上界。Nitro 官方 `latest` 仍为预发布版本（`3.0.261211-rc`），暂缓等 3.0 正式版；TypeScript 7.1 已发正式版并升至 7.1.2。`@steipete/bird` 0.8.0 已停止维护且无新版，按既有授权保留。
 
 2026-10-18 全工作区官方版本复核：除 KaTeX 外，已跟踪的 Web、小程序、共享包及内容工具直接依赖均无新的稳定升级项。根与 Web 的 `@types/node` 从 26.6.5 对齐到 Node 24 维护线最新的 24.19.2，避免类型检查接受生产 Node 24 不具备的接口。KaTeX 0.19.0 的 strict 回调行为变化不影响当前调用方（未设置 strict 回调）；直接依赖、间接渲染器覆盖与 CSS 保持同版，四视口 OpenUI 公式回归通过。
 
