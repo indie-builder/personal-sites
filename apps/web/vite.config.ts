@@ -1,7 +1,7 @@
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { nitro } from "nitro/vite";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { defineConfig } from "vite";
 import viteReact from "@vitejs/plugin-react";
@@ -11,7 +11,7 @@ import { SECURITY_HEADERS, STATIC_IMAGE_CACHE_CONTROL } from "./lib/security-hea
 const SERVER_BINARY_ASSETS = [
   { src: path.resolve(import.meta.dirname, "data/curation.sqlite"), name: "curation.sqlite" },
   { src: path.resolve(import.meta.dirname, "data/ai-news.sqlite"), name: "ai-news.sqlite" },
-  { src: path.resolve(import.meta.dirname, "assets/fonts/noto-sans-sc-og.ttf"), name: "noto-sans-sc-og.ttf" },
+  { src: path.resolve(import.meta.dirname, "assets/opengraph-image.png"), name: "opengraph-image.png" },
 ] as const;
 
 export default defineConfig({
@@ -25,8 +25,6 @@ export default defineConfig({
     port: 3000,
     host: "127.0.0.1",
   },
-  // resvg 带原生 .node 二进制，Vite dev 预打包会因非 UTF-8 报错；交由运行时直接加载。
-  optimizeDeps: { exclude: ["@resvg/resvg-js"] },
   plugins: [
     // tanstackStart 必须在 viteReact 之前；nitro 负责服务端打包与各部署目标适配。
     tanstackStart(),
@@ -45,6 +43,18 @@ export default defineConfig({
             mkdirSync(serverDataDir, { recursive: true });
             for (const asset of SERVER_BINARY_ASSETS) {
               copyFileSync(asset.src, path.join(serverDataDir, asset.name));
+            }
+            const prebuildsDir = path.join(
+              nitroInstance.options.output.serverDir,
+              "node_modules/better-sqlite3/prebuilds",
+            );
+            const targetBinary = `${process.platform}-${process.arch}.node`;
+            if (existsSync(path.join(prebuildsDir, targetBinary))) {
+              for (const entry of readdirSync(prebuildsDir)) {
+                if (entry !== targetBinary) {
+                  rmSync(path.join(prebuildsDir, entry), { force: true, recursive: true });
+                }
+              }
             }
           });
         },

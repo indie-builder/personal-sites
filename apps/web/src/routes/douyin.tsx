@@ -4,7 +4,7 @@ import { CurationStream } from "@/components/curation-stream";
 import { FeedPage } from "@/components/page-shell";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import { canonicalLinks } from "@/lib/metadata";
-import { pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
+import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchDouyinPage } from "@/src/functions/content";
 
 // 与 /curation 一致：策展投影随部署打包进 data/curation.sqlite，本页读本地库；
@@ -15,7 +15,9 @@ export const Route = createFileRoute("/douyin")({
       GET: ({ request, next }) => redirectUnexpectedSearch(request) ?? next(),
     },
   },
-  headers: () => ({ "Cache-Control": pageCacheControl(300) }),
+  headers: () => ({ "Cache-Control": pageCacheControl(DEPLOY_FROZEN_CDN_SECONDS, DEPLOY_FROZEN_BROWSER_SECONDS) }),
+  staleTime: Number.POSITIVE_INFINITY,
+  preloadStaleTime: Number.POSITIVE_INFINITY,
   loader: () => ({ douyinPage: fetchDouyinPage({ data: { limit: CURATION_PAGE_SIZE, offset: 0 } }) }),
   head: () => ({
     links: canonicalLinks("/douyin"),

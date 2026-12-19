@@ -8,7 +8,7 @@ import {
   type CachedPayload,
 } from "@/server/http-cache";
 
-const AI_NEWS_SSR_TTL_MS = 45_000;
+const AI_NEWS_SSR_TTL_MS = 120_000;
 const SAFE_SEGMENT = "[A-Za-z0-9_-]{1,64}";
 const AI_NEWS_DETAIL_RE = new RegExp(`^/ai-news/${SAFE_SEGMENT}$`, "u");
 const STATIC_DETAIL_RE = new RegExp(`^/(?:curation|design|prompts|open-source)/${SAFE_SEGMENT}$`, "u");
@@ -22,7 +22,7 @@ const baseFetch = createStartHandler(defaultStreamHandler);
 
 /**
  * 公开无状态 SSR 页面缓存策略：无 per-request nonce、无用户 cookie 分支。
- * 首页与每日动态采用 45 秒 TTL（对齐 Supabase 增量缓存窗口）；随部署冻结的
+ * 首页与每日动态采用 120 秒 TTL（对齐 Supabase 增量缓存窗口）；随部署冻结的
  * 策展/设计/抖音/提示词/开源页面采用有界 LRU 缓存。其余路径（API、_serverFn、
  * 异常查询参数重定向等）一律旁路。
  */
@@ -119,11 +119,38 @@ export async function handleServerRequest(
   });
   ssrInFlight.set(cacheKey, flightPromise);
 
+  let handedOffToBackground = false;
   try {
     const response = await delegate(request);
     if (!isCacheableHtmlResponse(response)) {
       resolveInFlight(null);
       return response;
+    }
+
+    if (response.body) {
+      const [clientStream, cacheStream] = response.body.tee();
+      const headers = response.headers;
+      const status = response.status;
+      handedOffToBackground = true;
+      void new Response(cacheStream)
+        .arrayBuffer()
+        .then((buffer) => {
+          const bytes = new Uint8Array(buffer);
+          if (hasStreamErrorMarkup(bytes)) {
+            resolveInFlight(null);
+            return;
+          }
+          const payload = createCachedPayload(bytes, { headers, status });
+          ssrHtmlCache.set(cacheKey, payload, ttlMs);
+          resolveInFlight(payload);
+        })
+        .catch(() => {
+          resolveInFlight(null);
+        })
+        .finally(() => {
+          ssrInFlight.delete(cacheKey);
+        });
+      return new Response(clientStream, { headers, status });
     }
 
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -140,7 +167,7 @@ export async function handleServerRequest(
     resolveInFlight(null);
     throw error;
   } finally {
-    ssrInFlight.delete(cacheKey);
+    if (!handedOffToBackground) ssrInFlight.delete(cacheKey);
   }
 }
 

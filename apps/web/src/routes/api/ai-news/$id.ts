@@ -11,7 +11,7 @@ import {
   isHttpCacheDisabled,
 } from "@/server/http-cache";
 
-const AI_NEWS_DETAIL_CACHE_TTL_MS = 45_000;
+const AI_NEWS_DETAIL_CACHE_TTL_MS = 120_000;
 const aiNewsDetailCache = new HttpResponseCache(256);
 
 export const Route = createFileRoute("/api/ai-news/$id")({

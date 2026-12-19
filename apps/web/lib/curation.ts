@@ -4,7 +4,8 @@ import "@tanstack/react-start/server-only";
 import type Database from "better-sqlite3";
 import { Effect, Schema, Struct } from "effect";
 
-import { CURATION_PAGE_SIZE, curationItemSchema } from "@/lib/curation-types";
+import { curationItemSchema } from "@/lib/curation-schema";
+import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import type { CurationItem, CurationListItem } from "@/lib/curation-types";
 import { CURATION_MAX_OFFSET } from "@/lib/page-cache";
 import { contentJsonRowSchema, getPublicDatabase } from "@/lib/public-database";

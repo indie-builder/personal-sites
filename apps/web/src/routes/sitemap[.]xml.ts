@@ -13,7 +13,7 @@ import {
 
 const staticPaths = ["", "/ai-news", "/curation", "/prompts", "/design", "/douyin", "/open-source"];
 const NEGATIVE_CACHE_CONTROL = "public, s-maxage=60";
-const SITEMAP_CACHE_TTL_MS = 45_000;
+const SITEMAP_CACHE_TTL_MS = 120_000;
 const sitemapCache = new HttpResponseCache(1);
 
 const escapeXml = (value: string) =>

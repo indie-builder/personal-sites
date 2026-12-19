@@ -16,7 +16,7 @@ vi.mock("@/components/page-shell", () => ({
 vi.mock("@/components/article-markdown", () => ({ ArticleMarkdown: ({ source }: { source: string }) => <div>{source}</div> }));
 
 import { CurationEntryView } from "@/components/curation-entry";
-import { curationItemSchema } from "@/lib/curation-types";
+import { curationItemSchema } from "@/lib/curation-schema";
 
 const original = {
   analysis: "作者的解析与判断。",

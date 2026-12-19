@@ -64,7 +64,7 @@ describe("prompts curation section", () => {
   it("/api/prompts 复用分页与标签校验，并保留公开缓存头", async () => {
     const response = await GET({ request: new Request(`http://localhost/api/prompts?tag=${encodeURIComponent("软件工程提示词")}&offset=20`) });
     expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toContain("s-maxage=300");
+    expect(response.headers.get("cache-control")).toContain("s-maxage=31536000");
     expect(await response.json()).toEqual(await Effect.runPromise(getPromptsCurationPage(20, 20, "软件工程提示词")));
     expect(await (await GET({ request: new Request("http://localhost/api/prompts") })).json()).toEqual(
       await Effect.runPromise(getPromptsCurationPage()),

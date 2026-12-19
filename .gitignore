@@ -58,6 +58,7 @@ test-results/
 
 # nitro server assets 构建输入（prepare-data 生成的部署副本）。
 /apps/web/assets/bundle/
+/apps/web/assets/opengraph-image.png
 
 # Web 构建产物（Vite/Nitro）与 Vercel 本地链接。
 /apps/web/.output/

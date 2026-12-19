@@ -130,6 +130,33 @@ describe("AI news durable archive", () => {
     await assert.rejects(Effect.runPromise(readPublicRows(fakeClient([], [], true))), /offline/);
   });
 
+  it("exits after one request when exact count matches the returned rows", async () => {
+    let calls = 0;
+    const rows = [row("a"), row("b")];
+    const client = {
+      from() {
+        const query = {
+          abortSignal: () => query,
+          select: () => query,
+          order: () => query,
+          limit: () => query,
+          or: () => query,
+          gt: () => query,
+          then(resolve) {
+            calls += 1;
+            resolve({ data: rows, count: rows.length, error: null });
+          },
+        };
+        return query;
+      },
+    };
+    assert.deepEqual(
+      (await Effect.runPromise(readPublicRows(client))).map((item) => item.id),
+      ["a", "b"],
+    );
+    assert.equal(calls, 1);
+  });
+
   it("refuses prune before deployment, preserves changed/unarchived rows, defaults to dry-run and guards concurrent updates", async () => {
     const db = openArchive(":memory:", false);
     const mutations = [];

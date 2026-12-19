@@ -5,7 +5,7 @@ import { OpenSourceDocumentTabs } from "@/components/open-source-document-tabs";
 import { DetailLoadingChrome, DetailPage, DetailTopbar, LoadingDocument } from "@/components/page-shell";
 import styles from "@/components/open-source.module.css";
 import { canonicalLinks, entryShareMeta } from "@/lib/metadata";
-import { isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
+import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchOpenSourceEntry } from "@/src/functions/content";
 
 // 与 /curation/$id 一致：首次访问按需生成，随后五分钟内复用页面结果。
@@ -23,7 +23,9 @@ export const Route = createFileRoute("/open-source/$slug")({
       },
     },
   },
-  headers: () => ({ "Cache-Control": pageCacheControl(300) }),
+  headers: () => ({ "Cache-Control": pageCacheControl(DEPLOY_FROZEN_CDN_SECONDS, DEPLOY_FROZEN_BROWSER_SECONDS) }),
+  staleTime: Number.POSITIVE_INFINITY,
+  preloadStaleTime: Number.POSITIVE_INFINITY,
   loader: async ({ params }) => {
     if (!isValidContentId(params.slug)) throw notFound();
     const entry = await fetchOpenSourceEntry({ data: { slug: params.slug } });

@@ -5,8 +5,8 @@ import { AI_NEWS_PAGE_SIZE } from "@/lib/ai-news-types";
 import { AI_NEWS_MAX_OFFSET } from "@/lib/page-cache";
 import { createPaginatedFeedRoute } from "@/lib/paginated-route";
 
-// 与 lib/ai-news 的 45 秒 Supabase 增量缓存窗口对齐。
-const AI_NEWS_ROUTE_CACHE_TTL_MS = 45_000;
+// 与 lib/ai-news 的 120 秒 Supabase 增量缓存窗口对齐。
+const AI_NEWS_ROUTE_CACHE_TTL_MS = 120_000;
 
 const handleGetAiNews = createPaginatedFeedRoute({
   cacheTtlMs: AI_NEWS_ROUTE_CACHE_TTL_MS,

@@ -4,7 +4,7 @@ import { TaggedCurationStream } from "@/components/curation-stream";
 import { FeedPage } from "@/components/page-shell";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import { canonicalLinks } from "@/lib/metadata";
-import { pageCacheControl, REDIRECT_CACHE_CONTROL } from "@/lib/page-cache";
+import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, pageCacheControl, REDIRECT_CACHE_CONTROL } from "@/lib/page-cache";
 import { fetchPromptsPage } from "@/src/functions/content";
 
 // 提示词是每日关注里带「提示词」标签的公开子集，复用同一份策展投影与本机 SQLite；
@@ -33,7 +33,9 @@ export const Route = createFileRoute("/prompts/")({
   validateSearch: (search: Record<string, unknown>): { tag?: string } =>
     typeof search.tag === "string" && search.tag.length > 0 && search.tag.length <= 40 ? { tag: search.tag } : {},
   loaderDeps: ({ search }) => ({ tag: search.tag ?? null }),
-  headers: () => ({ "Cache-Control": pageCacheControl(300) }),
+  headers: () => ({ "Cache-Control": pageCacheControl(DEPLOY_FROZEN_CDN_SECONDS, DEPLOY_FROZEN_BROWSER_SECONDS) }),
+  staleTime: Number.POSITIVE_INFINITY,
+  preloadStaleTime: Number.POSITIVE_INFINITY,
   loader: ({ deps }) => ({
     feed: fetchPromptsPage({ data: { limit: CURATION_PAGE_SIZE, offset: 0, tag: deps.tag } }),
     tag: deps.tag,

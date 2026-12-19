@@ -72,7 +72,7 @@ describe("open-source public API", () => {
     const response = await GET({ request: new Request("http://localhost/api/open-source?offset=0&limit=20") });
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("public, s-maxage=300, stale-while-revalidate=600");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=31536000, stale-while-revalidate=86400");
     const body = (await response.json()) as { hasMore: boolean; items: Array<{ slug: string }> };
     expect(body.hasMore).toBe(true);
     expect(body.items).toHaveLength(20);
