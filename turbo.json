@@ -41,7 +41,6 @@
       "cache": false,
       "passThroughEnv": [
         "SUPABASE_*",
-        "NEXT_PUBLIC_*",
         "VERCEL_*",
         "BIGMODEL_*",
         "ASK_*",

@@ -309,6 +309,8 @@ test("sync lock excludes another process and recovers automatically after its ow
   const script = `
     import { Effect } from "effect";
     import { trackXSync } from ${JSON.stringify(new URL("../modules/x-sync/pipeline.mjs", import.meta.url).href)};
+    // Keep the event loop alive so Bun 1.5 does not exit 13 on unsettled top-level await.
+    setInterval(() => {}, 1000);
     await Effect.runPromise(trackXSync({
       repoRoot: process.argv[1], options: { fetchOnly: true },
       run: Effect.sync(() => process.stdout.write("locked\\n")).pipe(Effect.andThen(Effect.never)),
