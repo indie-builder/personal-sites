@@ -2,34 +2,16 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Play } from "lucide-react";
 
 import { ArticleMarkdown } from "@/components/article-markdown";
+import {
+  getCurationEntrySection,
+  type CurationEntryContext,
+  type CurationEntryData,
+} from "@/components/curation-entry-head";
 import { DetailPage, DetailTopbar } from "@/components/page-shell";
 import { XAppLink } from "@/components/x-app-link";
 import { XVideoPlayer } from "@/components/x-video-player";
 import { formatCurationDate, formatCurationMediaAlt, formatOriginalPublicationDate } from "@/lib/curation-format";
 import type { CurationItem } from "@/lib/curation-types";
-import { canonicalLinks, entryShareMeta } from "@/lib/metadata";
-import type { fetchCurationEntry } from "@/src/functions/content";
-
-type CurationEntryContext = "curation" | "design" | "prompts";
-
-export type CurationEntryData = NonNullable<Awaited<ReturnType<typeof fetchCurationEntry>>>;
-
-/** 板块归属：详情返回链接、页面标题共用同一份解析。 */
-const SECTION_BY_CONTEXT: Record<
-  CurationEntryContext,
-  (item: CurationItem) => {
-    backHref: "/curation" | "/design" | "/douyin" | "/prompts";
-    backLabel: string;
-    label: string;
-  }
-> = {
-  curation: (item) =>
-    item.source.platform === "douyin"
-      ? { backHref: "/douyin", backLabel: "返回抖音收藏", label: "抖音收藏" }
-      : { backHref: "/curation", backLabel: "返回每日关注", label: "每日关注" },
-  design: () => ({ backHref: "/design", backLabel: "返回设计收藏", label: "设计收藏" }),
-  prompts: () => ({ backHref: "/prompts", backLabel: "返回提示词", label: "提示词" }),
-};
 
 /** 把原文里的 t.co 短链替换为可点击的展开后链接。 */
 function linkifyText(text: string, links: CurationItem["links"]) {
@@ -49,26 +31,11 @@ function linkifyText(text: string, links: CurationItem["links"]) {
   });
 }
 
-/** 各栏目详情共享条目，canonical 统一指向每日关注的收录 URL。 */
-export function buildCurationEntryHead({ context, entry }: { context: CurationEntryContext; entry: CurationEntryData }) {
-  const section = SECTION_BY_CONTEXT[context](entry.item);
-  const title = `${entry.item.title}｜${section.label}`;
-  const canonicalPath = `/curation/${encodeURIComponent(entry.item.id)}`;
-  return {
-    links: canonicalLinks(canonicalPath),
-    meta: [
-      { title },
-      { name: "description", content: entry.item.summary },
-      ...entryShareMeta({ canonicalPath, description: entry.item.summary, title }).meta,
-    ],
-  };
-}
-
 /** 详情页主体：板块差异全部由 context 承载（原 createCurationEntryRoute 的视图半边）。 */
 export function CurationEntryView({ context, entry }: { context: CurationEntryContext; entry: CurationEntryData }) {
   const { item, neighbors } = entry;
   const promptItem = item.source.platform === "x" && item.tags.includes("提示词");
-  const section = SECTION_BY_CONTEXT[context](item);
+  const section = getCurationEntrySection(context, item);
   const neighborTo = context === "design" ? "/design/$id" : context === "prompts" ? "/prompts/$id" : "/curation/$id";
 
   return (
@@ -185,13 +152,13 @@ export function CurationEntryView({ context, entry }: { context: CurationEntryCo
         {neighbors.newer || neighbors.older ? (
           <nav aria-label="相邻剪报" className="curation-detail__neighbors">
             {neighbors.newer ? (
-              <Link data-dir="newer" params={{ id: neighbors.newer.id }} to={neighborTo}>
+              <Link data-dir="newer" params={{ id: neighbors.newer.id }} preload="intent" to={neighborTo}>
                 <span>上一则 · 较新收录</span>
                 <strong>{neighbors.newer.title}</strong>
               </Link>
             ) : null}
             {neighbors.older ? (
-              <Link data-dir="older" params={{ id: neighbors.older.id }} to={neighborTo}>
+              <Link data-dir="older" params={{ id: neighbors.older.id }} preload="intent" to={neighborTo}>
                 <span>下一则 · 较早收录</span>
                 <strong>{neighbors.older.title}</strong>
               </Link>

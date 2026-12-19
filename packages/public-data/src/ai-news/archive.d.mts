@@ -14,6 +14,11 @@ export function readArchivedPage(
   excludedIds?: string[],
   offset?: number,
 ): AiNewsItem[];
+export function readArchivedSitemapRows(
+  db: Database.Database,
+  limit: number,
+  excludedIds?: string[],
+): { id: string; publishedAt: string | null }[];
 export function searchArchivedItems(
   db: Database.Database,
   query: string,

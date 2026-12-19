@@ -1,25 +1,113 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { AI_NEWS_PAGE_SIZE, formatAiNewsClock, getAiNewsCategoryLabel, groupAiNewsByDay, listAiNewsCategories } from "@/lib/ai-news-types";
 import type { AiNewsListItem } from "@/lib/ai-news-types";
 
 import { aiNewsStreamSnapshot } from "./stream-snapshot";
-import { FILTER_REVEAL_COUNT, STREAM_EASE, STREAM_REVEAL_DURATION, STREAM_REVEAL_Y, staggerDelay } from "./motion-tokens";
+import { FILTER_REVEAL_COUNT, STREAM_EASE_CSS, STREAM_REVEAL_DURATION, STREAM_REVEAL_Y, staggerDelay } from "./motion-tokens";
+import { useMediaQuery } from "@/components/use-media-query";
 import { useStreamDate } from "@/components/use-stream-date";
 import { useStreamFeed } from "./use-stream-feed";
 import { getCurationScrollTarget } from "./curation-scroll";
 import { StreamFilterMenu } from "./stream-filter-menu";
 import { StreamLoadStatus } from "./stream-skeleton";
 
+const AiNewsEntryRow = memo(function AiNewsEntryRow({
+  animateMount,
+  item,
+  mountDelay,
+}: {
+  animateMount: boolean;
+  item: AiNewsListItem;
+  mountDelay: number;
+}) {
+  const rowRef = useRef<HTMLLIElement>(null);
+
+  useLayoutEffect(() => {
+    if (!animateMount) return;
+    const element = rowRef.current;
+    if (!element || typeof element.animate !== "function") return;
+    const animation = element.animate(
+      [
+        { opacity: 0, transform: `translateY(${STREAM_REVEAL_Y}rem)` },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      {
+        delay: mountDelay * 1_000,
+        duration: STREAM_REVEAL_DURATION * 1_000,
+        easing: STREAM_EASE_CSS,
+        fill: "backwards",
+      },
+    );
+    return () => animation.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 入场阶梯只在首次挂载时播放一次
+  }, []);
+
+  return (
+    <li ref={rowRef}>
+      {/* 动态页默认不预取；单条动态内容不可变，显式预取让点击即时打开。 */}
+      <Link className="ai-news__entry" data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/ai-news/$id">
+        <div className="ai-news__entry-meta">
+          <time dateTime={item.publishedAt ?? undefined}>{formatAiNewsClock(item.publishedAt)}</time>
+          {/* 登记列只保留出处名；(@handle) 会撑高左栏，详情页仍展示完整出处。 */}
+          <span>{item.sourceName.replace(/\s*\(@[^)]+\)\s*$/, "")}</span>
+          <span>{getAiNewsCategoryLabel(item.category)}</span>
+          {item.selected ? <span>精选</span> : null}
+        </div>
+        <div className="ai-news__entry-copy">
+          <h3>{item.title}</h3>
+          {item.summary ? <p>{item.summary}</p> : null}
+        </div>
+      </Link>
+    </li>
+  );
+}, (prev, next) => prev.item === next.item);
+
+function AiNewsDateHeading({
+  groups,
+  streamRef,
+}: {
+  groups: ReturnType<typeof groupAiNewsByDay<AiNewsListItem>>;
+  streamRef: RefObject<HTMLDivElement | null>;
+}) {
+  const visibleDay = useStreamDate(streamRef, groups);
+  const visibleGroup = groups.find((group) => (group.dayKey || "unknown") === visibleDay) ?? groups[0];
+  return (
+    <div className="ai-news__day-heading">
+      <span className="ai-news__day-label">{visibleGroup?.label ?? "每日动态"}</span>
+      {visibleGroup ? <span className="ai-news__day-meta">{visibleGroup.weekday} · {visibleGroup.items.length} 条</span> : null}
+    </div>
+  );
+}
+
+function AiNewsEmptyState({ reduceMotion }: { reduceMotion: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (reduceMotion) return;
+    const element = ref.current;
+    if (!element || typeof element.animate !== "function") return;
+    const animation = element.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: STREAM_REVEAL_DURATION * 1_000, easing: STREAM_EASE_CSS, fill: "backwards" },
+    );
+    return () => animation.cancel();
+  }, [reduceMotion]);
+
+  return (
+    <p className="ai-news__empty" ref={ref}>
+      这个分类下暂时没有每日动态。
+    </p>
+  );
+}
+
 export function AiNewsStream({ initialHasMore, initialItems }: {
   initialHasMore: boolean;
   initialItems: AiNewsListItem[];
 }) {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   // 筛选版本号：> 0 表示列表是筛选后的客户端重挂载，首行阶梯揭示只在这种挂载上播。
   const [filterVersion, setFilterVersion] = useState(0);
@@ -86,10 +174,6 @@ export function AiNewsStream({ initialHasMore, initialItems }: {
     return index;
   }, [groups]);
 
-  const visibleDay = useStreamDate(streamRef, groups);
-
-  const visibleGroup = groups.find((group) => (group.dayKey || "unknown") === visibleDay) ?? groups[0];
-
   if (initialItems.length === 0) {
     return (
       <ol className="curation-home__stream">
@@ -103,10 +187,7 @@ export function AiNewsStream({ initialHasMore, initialItems }: {
   return (
     <div className="ai-news__stream" ref={streamRef}>
       <div className="stream-date-toolbar">
-        <div className="ai-news__day-heading">
-          <span className="ai-news__day-label">{visibleGroup?.label ?? "每日动态"}</span>
-          {visibleGroup ? <span className="ai-news__day-meta">{visibleGroup.weekday} · {visibleGroup.items.length} 条</span> : null}
-        </div>
+        <AiNewsDateHeading groups={groups} streamRef={streamRef} />
       <StreamFilterMenu
         ariaLabel={`筛选每日动态：${activeFilterLabel ?? "全部动态"}`}
         triggerLabel={activeFilterLabel ?? "全部动态"}
@@ -143,31 +224,12 @@ export function AiNewsStream({ initialHasMore, initialItems }: {
                 : staggerDelay(revealIndex);
               // 首屏 SSR 与筛选重挂载的非揭示行保持静态；追加行与筛选揭示行播放入场阶梯。
               return (
-                <motion.li
-                  animate={{ opacity: 1, y: 0 }}
-                  initial={animateMount ? { opacity: 0, y: `${STREAM_REVEAL_Y}rem` } : false}
+                <AiNewsEntryRow
+                  animateMount={animateMount}
+                  item={item}
                   key={item.id}
-                  transition={{
-                    delay: animateMount ? mountDelay : 0,
-                    duration: STREAM_REVEAL_DURATION,
-                    ease: STREAM_EASE,
-                  }}
-                >
-                  {/* 动态页默认不预取；单条动态内容不可变，显式预取让点击即时打开。 */}
-                  <Link className="ai-news__entry" data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/ai-news/$id">
-                    <div className="ai-news__entry-meta">
-                      <time dateTime={item.publishedAt ?? undefined}>{formatAiNewsClock(item.publishedAt)}</time>
-                      {/* 登记列只保留出处名；(@handle) 会撑高左栏，详情页仍展示完整出处。 */}
-                      <span>{item.sourceName.replace(/\s*\(@[^)]+\)\s*$/, "")}</span>
-                      <span>{getAiNewsCategoryLabel(item.category)}</span>
-                      {item.selected ? <span>精选</span> : null}
-                    </div>
-                    <div className="ai-news__entry-copy">
-                      <h3>{item.title}</h3>
-                      {item.summary ? <p>{item.summary}</p> : null}
-                    </div>
-                  </Link>
-                </motion.li>
+                  mountDelay={mountDelay}
+                />
               );
             })}
           </ol>
@@ -175,16 +237,7 @@ export function AiNewsStream({ initialHasMore, initialItems }: {
         ))}
       </div>
 
-      {groups.length === 0 ? (
-        <motion.p
-          animate={{ opacity: 1 }}
-          className="ai-news__empty"
-          initial={reduceMotion ? false : { opacity: 0 }}
-          transition={{ duration: STREAM_REVEAL_DURATION, ease: STREAM_EASE }}
-        >
-          这个分类下暂时没有每日动态。
-        </motion.p>
-      ) : null}
+      {groups.length === 0 ? <AiNewsEmptyState reduceMotion={reduceMotion} /> : null}
 
       <div aria-live="polite" className="ai-news__status">
         <span className="sr-only">{activeFilterLabel ? `正在显示${activeFilterLabel}动态` : "正在显示全部动态"}</span>

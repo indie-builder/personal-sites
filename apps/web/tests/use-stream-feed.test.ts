@@ -1,5 +1,4 @@
 import { act, renderHook } from "@testing-library/react";
-import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { requestStreamPage, useStreamFeed } from "../components/use-stream-feed";
@@ -30,7 +29,7 @@ describe("requestStreamPage", () => {
     const payload = { hasMore: true, items: [{ id: "b" }] };
     const fetchMock = stubFetchOnce(async () => jsonResponse(payload));
 
-    const result = await Effect.runPromise(requestStreamPage<TestItem>("/api/curation?offset=1&limit=1", FALLBACK));
+    const result = await requestStreamPage<TestItem>("/api/curation?offset=1&limit=1", FALLBACK);
 
     expect(result).toEqual(payload);
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -96,7 +95,7 @@ describe("requestStreamPage", () => {
   ])("$name", async ({ expected, respond }) => {
     stubFetchOnce(async () => respond());
 
-    const result = await Effect.runPromise(requestStreamPage<TestItem>("/api/curation?offset=20&limit=20", FALLBACK));
+    const result = await requestStreamPage<TestItem>("/api/curation?offset=20&limit=20", FALLBACK);
 
     expect(result).toBe(expected);
   });
@@ -158,5 +157,46 @@ describe("useStreamFeed pagination cursor", () => {
       "/api/ai-news?offset=4&limit=2",
       "/api/ai-news?offset=4&limit=2",
     ]);
+  });
+
+  it("coalesces snapshot writes asynchronously and flushes on unmount", async () => {
+    vi.useFakeTimers();
+    const writes: unknown[] = [];
+    const snapshot = {
+      read: () => null,
+      to: (state: object) => state,
+      write: (value: object) => writes.push(value),
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ hasMore: true, items: [{ id: "3" }, { id: "4" }] })),
+    );
+
+    const { result, unmount } = renderHook(() =>
+      useStreamFeed<TestItem>({
+        apiPath: "/api/ai-news",
+        initialHasMore: true,
+        initialItems: [{ id: "1" }, { id: "2" }],
+        loadErrorMessage: FALLBACK,
+        pageSize: 2,
+        snapshot,
+      }),
+    );
+
+    // Open write gate (setTimeout 0).
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    // Deferred: should not have serialized synchronously inside render/effect.
+    expect(writes).toHaveLength(0);
+
+    // Unmount flushes final state immediately.
+    unmount();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ hasMore: true, items: [{ id: "1" }, { id: "2" }, { id: "3" }, { id: "4" }] });
+    vi.useRealTimers();
   });
 });

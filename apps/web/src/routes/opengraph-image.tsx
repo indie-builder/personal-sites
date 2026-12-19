@@ -5,13 +5,15 @@ import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 
 import { bundledFont } from "@/lib/bundled-file";
+import { buildCachedHttpResponse, createCachedPayload, type CachedPayload } from "@/server/http-cache";
 
 const SIZE = { width: 1200, height: 630 } as const;
 const NEGATIVE_CACHE_CONTROL = "public, s-maxage=60";
+const OG_CACHE_CONTROL = "public, s-maxage=86400, stale-while-revalidate=604800";
 
-let cachedPngPromise: Promise<Uint8Array<ArrayBuffer>> | null = null;
+let cachedPayloadPromise: Promise<CachedPayload> | null = null;
 
-// 内嵌字体的运行时读取：函数运行时走启动插件预热的内联字节，dev 落回磁盘路径。
+// 内嵌字体的运行时读取：生产构建走 serverDir/data/ 随产物打包的字体，dev 落回磁盘路径。
 async function loadOgFont(): Promise<Buffer> {
   const bundled = bundledFont();
   if (bundled) return bundled;
@@ -20,7 +22,7 @@ async function loadOgFont(): Promise<Buffer> {
 
 // 原 next/og ImageResponse 的等价物：satori 出 SVG，resvg 栅格化为 PNG。
 // satori 要求每个节点显式 display:flex，样式树与迁移前保持一致。
-async function renderOpenGraphImage(): Promise<Uint8Array<ArrayBuffer>> {
+async function renderOpenGraphImage(): Promise<CachedPayload> {
   const font = await loadOgFont();
   const svg = await satori(
     <div
@@ -50,19 +52,24 @@ async function renderOpenGraphImage(): Promise<Uint8Array<ArrayBuffer>> {
     },
   );
   const rendered = new Resvg(svg, { fitTo: { mode: "width", value: SIZE.width } }).render().asPng();
-  return new Uint8Array(rendered);
+  return createCachedPayload(new Uint8Array(rendered), {
+    headers: {
+      "Cache-Control": OG_CACHE_CONTROL,
+      "Content-Type": "image/png",
+    },
+  });
 }
 
-// 站点分享图随部署静态冻结：每个冷启动实例只栅格化一次并在内存中复用字节，
+// 站点分享图随部署静态冻结：每个冷启动实例只栅格化一次并在内存中复用字节与 ETag，
 // 失败时清掉缓存以便下次请求重试。
-function getOpenGraphImagePng(): Promise<Uint8Array<ArrayBuffer>> {
-  if (!cachedPngPromise) {
-    cachedPngPromise = renderOpenGraphImage().catch((error) => {
-      cachedPngPromise = null;
+function getOpenGraphImagePayload(): Promise<CachedPayload> {
+  if (!cachedPayloadPromise) {
+    cachedPayloadPromise = renderOpenGraphImage().catch((error) => {
+      cachedPayloadPromise = null;
       throw error;
     });
   }
-  return cachedPngPromise;
+  return cachedPayloadPromise;
 }
 
 export const Route = createFileRoute("/opengraph-image")({
@@ -77,14 +84,9 @@ export const Route = createFileRoute("/opengraph-image")({
           });
         }
         try {
-          const png = await getOpenGraphImagePng();
-          // 图片内容随部署冻结：长 CDN 缓存 + 后台再生窗口。
-          return new Response(png, {
-            headers: {
-              "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
-              "Content-Type": "image/png",
-            },
-          });
+          const payload = await getOpenGraphImagePayload();
+          // PNG 本身已压缩，关闭动态 gzip/br，仅提供 ETag / 304 与零拷贝内存响应。
+          return buildCachedHttpResponse(request, payload, { compressible: false });
         } catch (error) {
           console.error("生成站点分享图失败", error);
           return new Response("opengraph image unavailable", { status: 500 });

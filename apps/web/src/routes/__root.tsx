@@ -1,4 +1,5 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { domAnimation, LazyMotion } from "motion/react";
 
 import { OpeningLoader } from "@/components/opening-loader";
 import { RouteError, RouteNotFound } from "@/components/route-fallbacks";
@@ -56,10 +57,12 @@ function RootComponent() {
       </head>
       <body>
         <a className="skip-link" href="#site-main">跳到主要内容</a>
-        <OpeningLoader />
-        <div id="site-canvas">
-          <Outlet />
-        </div>
+        <LazyMotion features={domAnimation}>
+          <OpeningLoader />
+          <div id="site-canvas">
+            <Outlet />
+          </div>
+        </LazyMotion>
         <Scripts />
       </body>
     </html>

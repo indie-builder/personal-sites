@@ -2,7 +2,7 @@
 
 import { Dialog } from "radix-ui";
 import { CircleCheck, LoaderCircle, Printer, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const PRINT_DURATION = 2_400;
@@ -20,7 +20,7 @@ const PAPER_FEED_STOPS: Array<[string, number, number]> = [
 ];
 const PAPER_FEED_Y = ["calc(-100% + 2px)", ...PAPER_FEED_STOPS.flatMap(([y]) => [y, y]), "0%"];
 const PAPER_FEED_TIMES = [0, ...PAPER_FEED_STOPS.flatMap(([, enter, hold]) => [enter, hold]), 1];
-const MotionLoaderCircle = motion.create(LoaderCircle);
+const MotionLoaderCircle = m.create(LoaderCircle);
 
 const TOOTH_COUNT = 36;
 const TOOTH_DEPTH = 5;
@@ -86,7 +86,7 @@ export function AboutPrint() {
           {open ? (
             <div className="about-modal">
               <Dialog.Overlay asChild forceMount>
-                <motion.button
+                <m.button
                   animate={{ opacity: 1 }}
                   aria-label="关闭"
                   className="about-modal__backdrop"
@@ -98,7 +98,7 @@ export function AboutPrint() {
                 />
               </Dialog.Overlay>
               <Dialog.Content asChild forceMount>
-                <motion.div
+                <m.div
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   aria-label="关于我：个人经历打印稿"
                   aria-modal="true"
@@ -136,7 +136,7 @@ export function AboutPrint() {
                     </div>
 
                     <div className="about-printer__output">
-                      <motion.article
+                      <m.article
                         animate={{ y: reduceMotion ? "0%" : printing ? PAPER_FEED_Y : "0%" }}
                         className="about-printer__paper"
                         initial={reduceMotion ? false : { y: PAPER_FEED_Y[0] }}
@@ -168,10 +168,10 @@ export function AboutPrint() {
                         </p>
                         <p className="about-receipt__foot">十二年 · 四段路 · 仍在增长</p>
                         <div aria-hidden="true" className="about-receipt__barcode" />
-                      </motion.article>
+                      </m.article>
                     </div>
                   </div>
-                </motion.div>
+                </m.div>
               </Dialog.Content>
             </div>
           ) : null}

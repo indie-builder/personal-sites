@@ -11,17 +11,17 @@
  */
 
 import { Link, useNavigate } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "motion/react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { formatCurationClip, formatCurationDate } from "@/lib/curation-format";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import type { CurationListItem } from "@/lib/curation-types";
 import { XVideoPlayer } from "@/components/x-video-player";
 import { CopyPromptButton } from "@/components/copy-prompt-button";
+import { useMediaQuery } from "@/components/use-media-query";
 import { useStreamDate } from "@/components/use-stream-date";
 
-import { STREAM_EASE, STREAM_REVEAL_DURATION, STREAM_REVEAL_Y, staggerDelay } from "./motion-tokens";
+import { STREAM_EASE_CSS, STREAM_REVEAL_DURATION, STREAM_REVEAL_Y, staggerDelay } from "./motion-tokens";
 import { curationStreamSnapshot } from "./stream-snapshot";
 import { useStreamFeed } from "./use-stream-feed";
 import { getCurationScrollTarget } from "./curation-scroll";
@@ -39,7 +39,7 @@ export function TaggedCurationStream({ initialHasMore, initialItems, initialTag 
   section?: "curation" | "prompts";
   tags: { tag: string; count: number; headId: string }[];
 }) {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const navigate = useNavigate();
   const [storedTag, setStoredTag] = useState<string | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -105,6 +105,122 @@ export function TaggedCurationStream({ initialHasMore, initialItems, initialTag 
   </div>;
 }
 
+function CurationDateToolbar({
+  filter,
+  items,
+  sectionLabel,
+  wrapperRef,
+}: {
+  filter?: ReactNode;
+  items: CurationListItem[];
+  sectionLabel: string;
+  wrapperRef: RefObject<HTMLDivElement | null>;
+}) {
+  const visibleDay = useStreamDate(wrapperRef, items);
+  const currentDate = visibleDay ?? (items[0] ? formatCurationDate(items[0]) : null);
+  if (!currentDate && !filter) return null;
+  return (
+    <div className="stream-date-toolbar">
+      <span className="curation-stream__date">{currentDate ?? sectionLabel}</span>
+      {filter}
+    </div>
+  );
+}
+
+const CurationStreamItem = memo(function CurationStreamItem({
+  animateMount,
+  detailSection,
+  item,
+  mountDelay,
+  variant,
+}: {
+  animateMount: boolean;
+  detailSection: "curation" | "prompts";
+  item: CurationListItem;
+  mountDelay: number;
+  variant: "default" | "design";
+}) {
+  const rowRef = useRef<HTMLLIElement>(null);
+
+  useLayoutEffect(() => {
+    if (!animateMount) return;
+    const element = rowRef.current;
+    if (!element || typeof element.animate !== "function") return;
+    const animation = element.animate(
+      [
+        { opacity: 0, transform: `translateY(${STREAM_REVEAL_Y}rem)` },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      {
+        delay: mountDelay * 1_000,
+        duration: STREAM_REVEAL_DURATION * 1_000,
+        easing: STREAM_EASE_CSS,
+        fill: "backwards",
+      },
+    );
+    return () => animation.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 入场阶梯只在首次挂载时播放一次
+  }, []);
+
+  const playableMedia = variant === "design" ? item.media.filter((media) => media.videoUrl) : [];
+  const formattedDate = formatCurationDate(item);
+
+  return (
+    <li data-stream-date={formattedDate} ref={rowRef}>
+      {variant === "design" ? (
+        <article className="design-curation__entry">
+          <div className="curation-home__stream-meta">
+            <time dateTime={item.collectedAt ?? item.publishedAt ?? undefined}>{formattedDate}</time>
+            <span>{`X · @${item.author.handle}`}</span>
+            {item.design?.categories.length ? <span>{item.design.categories.join(" · ")}</span> : null}
+          </div>
+          <div className="curation-home__stream-copy">
+            <h3>
+              <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/design/$id">{item.title}</Link>
+            </h3>
+            <p>{item.summary}</p>
+            {playableMedia.length > 0 ? (
+              <div className="design-curation__media">
+                {playableMedia.map((media) => (
+                  <XVideoPlayer
+                    compact
+                    isAnimatedGif={media.type === "animated_gif"}
+                    itemTitle={item.title}
+                    key={media.videoUrl}
+                    poster={media.previewUrl ?? media.url}
+                    tweetUrl={item.source.url}
+                    videoUrl={media.videoUrl!}
+                  />
+                ))}
+              </div>
+            ) : null}
+            <StreamClipAndTags item={item} />
+          </div>
+        </article>
+      ) : detailSection === "prompts" ? (
+        <PromptStreamEntry item={item} />
+      ) : (
+        <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/curation/$id">
+          <div className="curation-home__stream-meta">
+            <time dateTime={item.collectedAt ?? item.publishedAt ?? undefined}>{formattedDate}</time>
+            <span>{item.source.platform === "x" ? `X · @${item.author.handle}` : `抖音 · ${item.author.name}`}</span>
+            {item.attachments.length > 0 ? <span>{item.attachments.join(" · ")}</span> : null}
+          </div>
+          <div className="curation-home__stream-copy">
+            <h3>{item.title}</h3>
+            <p>{item.summary}</p>
+            <StreamClipAndTags item={item} />
+          </div>
+        </Link>
+      )}
+    </li>
+  );
+}, (prev, next) =>
+  prev.item === next.item
+  && prev.variant === next.variant
+  && prev.detailSection === next.detailSection,
+);
+
 export function CurationStream({
   apiPath,
   emptyLabel = "暂无已发布的策展条目。",
@@ -139,7 +255,7 @@ export function CurationStream({
   variant?: "default" | "design";
 }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const { appendStart, hasMore, isLoading, items, loadError, loadMore, streamRef } = useStreamFeed<
     CurationListItem,
     Record<never, never>,
@@ -154,91 +270,36 @@ export function CurationStream({
     snapshot: curationStreamSnapshot,
     storageKey: snapshotKey,
   });
-  const visibleDay = useStreamDate(wrapperRef, items);
-  const currentDate = visibleDay ?? (items[0] ? formatCurationDate(items[0]) : null);
 
   return (
     <div ref={wrapperRef}>
-      {currentDate || filter ? <div className="stream-date-toolbar">
-        <span className="curation-stream__date">{currentDate ?? sectionLabel}</span>
-        {filter}
-      </div> : null}
-    <ol className="curation-home__stream" ref={streamRef}>
-      {items.map((item, index) => {
-        const isAppended = index >= appendStart;
-        const playableMedia = item.media.filter((media) => media.videoUrl);
-        // 首屏条目随 SSR 静态输出；只有无限滚动追加的条目播放入场阶梯动画。
-        return (
-        <motion.li
-          animate={isAppended ? { opacity: 1, y: 0 } : undefined}
-          initial={isAppended && !reduceMotion ? { opacity: 0, y: `${STREAM_REVEAL_Y}rem` } : false}
-          data-stream-date={formatCurationDate(item)}
-          key={item.id}
-          transition={{
-            delay: isAppended ? staggerDelay(index - appendStart) : 0,
-            duration: STREAM_REVEAL_DURATION,
-            ease: STREAM_EASE,
-          }}
-        >
-          {variant === "design" ? (
-            <article className="design-curation__entry">
-              <div className="curation-home__stream-meta">
-                <time dateTime={item.collectedAt ?? item.publishedAt ?? undefined}>{formatCurationDate(item)}</time>
-                <span>{`X · @${item.author.handle}`}</span>
-                {item.design?.categories.length ? <span>{item.design.categories.join(" · ")}</span> : null}
-              </div>
-              <div className="curation-home__stream-copy">
-                <h3>
-                  <Link data-content-id={item.id} params={{ id: item.id }} to="/design/$id">{item.title}</Link>
-                </h3>
-                <p>{item.summary}</p>
-                {playableMedia.length > 0 ? (
-                  <div className="design-curation__media">
-                    {playableMedia.map((media) => (
-                      <XVideoPlayer
-                        compact
-                        isAnimatedGif={media.type === "animated_gif"}
-                        itemTitle={item.title}
-                        key={media.videoUrl}
-                        poster={media.previewUrl ?? media.url}
-                        tweetUrl={item.source.url}
-                        videoUrl={media.videoUrl!}
-                      />
-                    ))}
-                  </div>
-                ) : null}
-                <StreamClipAndTags item={item} />
-              </div>
-            </article>
-          ) : detailSection === "prompts" ? (
-          <PromptStreamEntry item={item} />
-          ) : (
-          <Link data-content-id={item.id} params={{ id: item.id }} to="/curation/$id">
-            <div className="curation-home__stream-meta">
-              <time dateTime={item.collectedAt ?? item.publishedAt ?? undefined}>{formatCurationDate(item)}</time>
-              <span>{item.source.platform === "x" ? `X · @${item.author.handle}` : `抖音 · ${item.author.name}`}</span>
-              {item.attachments.length > 0 ? <span>{item.attachments.join(" · ")}</span> : null}
-            </div>
-            <div className="curation-home__stream-copy">
-              <h3>{item.title}</h3>
-              <p>{item.summary}</p>
-              <StreamClipAndTags item={item} />
-            </div>
-          </Link>
-          )}
-        </motion.li>
-        );
-      })}
-      <li aria-live="polite" className="curation-home__stream-status">
-        <StreamLoadStatus isLoading={isLoading} loadError={loadError} loadMore={loadMore} />
-        {!hasMore && !loadError ? <span>{items.length === 0 ? emptyLabel : loadedAllLabel}</span> : null}
-      </li>
-    </ol>
+      <CurationDateToolbar filter={filter} items={items} sectionLabel={sectionLabel} wrapperRef={wrapperRef} />
+      <ol className="curation-home__stream" ref={streamRef}>
+        {items.map((item, index) => {
+          const isAppended = index >= appendStart;
+          // 首屏条目随 SSR 静态输出；只有无限滚动追加的条目播放入场阶梯动画。
+          return (
+            <CurationStreamItem
+              animateMount={isAppended && !reduceMotion}
+              detailSection={detailSection}
+              item={item}
+              key={item.id}
+              mountDelay={isAppended ? staggerDelay(index - appendStart) : 0}
+              variant={variant}
+            />
+          );
+        })}
+        <li aria-live="polite" className="curation-home__stream-status">
+          <StreamLoadStatus isLoading={isLoading} loadError={loadError} loadMore={loadMore} />
+          {!hasMore && !loadError ? <span>{items.length === 0 ? emptyLabel : loadedAllLabel}</span> : null}
+        </li>
+      </ol>
     </div>
   );
 }
 
-/** 两种列表变体共用的剪报摘录 + 标签行；判断正文之外的原声音登记。 */function StreamClipAndTags({ item }: { item: CurationListItem }) {
+/** 两种列表变体共用的剪报摘录 + 标签行；判断正文之外的原声音登记。 */
+function StreamClipAndTags({ item }: { item: CurationListItem }) {
   return <>
     {item.text.trim() ? (
       <blockquote className="curation-home__stream-clip">
@@ -268,7 +329,7 @@ function PromptStreamEntry({ item }: { item: CurationListItem }) {
       </div>
       <div className="curation-home__stream-copy">
         <h3>
-          <Link data-content-id={item.id} params={{ id: item.id }} to="/prompts/$id">{item.title}</Link>
+          <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/prompts/$id">{item.title}</Link>
         </h3>
         <p className="prompt-entry__summary">{item.summary}</p>
         {clip ? (

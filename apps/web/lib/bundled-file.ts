@@ -1,37 +1,53 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const localDataDir = path.join(process.cwd(), "data");
+const ALLOWED_SERVER_DATA_FILES = new Set(["curation.sqlite", "ai-news.sqlite", "noto-sans-sc-og.ttf"]);
 
-/** dev / vitest / 本地预览下的数据文件路径；函数运行时返回 null（走内联字节）。 */
+function buildCandidateDataDirs(): string[] {
+  const dirs = new Set<string>([path.join(process.cwd(), "data")]);
+  let current = path.dirname(fileURLToPath(import.meta.url));
+  for (let depth = 0; depth < 3; depth += 1) {
+    dirs.add(path.join(current, "data"));
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return [...dirs];
+}
+
+const candidateDataDirs = buildCandidateDataDirs();
+
+/**
+ * 解析随部署打包的只读公开数据文件路径：优先 cwd/data（dev / vitest / 本地预览），
+ * 其次相对于服务端产物目录的 data/（Nitro .output/server/data 与 Vercel __nitro.func/data）。
+ */
 export function resolveLocalDataFile(name: string): string | null {
-  const local = path.join(localDataDir, name);
-  return existsSync(local) ? local : null;
+  if (!ALLOWED_SERVER_DATA_FILES.has(name)) return null;
+  for (const dir of candidateDataDirs) {
+    const candidate = path.join(dir, name);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
 }
 
 type BundledData = { curation: Buffer; aiNews: Buffer; font: Buffer };
 
-// 插件与 SSR 渲染器是两个独立 bundle，模块级单例不共享；内联数据挂在 globalThis
-// 上，保证启动插件加载后，渲染器内的同步 getter 读到同一份。
-const globalStore = globalThis as typeof globalThis & { __siteBundledData?: BundledData };
+const globalStore = globalThis as typeof globalThis & { __siteBundledFont?: Buffer };
 
 /**
- * 加载内联数据字节（generated 模块由 prepare-data 生成，rolldown 会把它拆成懒加载
- * chunk：dev / vitest 走本地文件不会触发加载；Vercel 函数在启动插件里预热一次）。
+ * 保留既有导出契约供调用方回退：原始二进制快照由构建钩子直拷到 serverDir/data/，
+ * resolveLocalDataFile 会直接命中磁盘路径以只读方式开库，无需再加载 71 MB base64 模块。
  */
 export async function loadBundledData(): Promise<BundledData | null> {
-  if (resolveLocalDataFile("curation.sqlite")) return null;
-  const loaded: BundledData = globalStore.__siteBundledData
-    ?? (await import("../assets/bundle/bundled-data.generated.mjs").then((m) => ({
-      curation: Buffer.from(m.curationDatabaseB64, "base64"),
-      aiNews: Buffer.from(m.aiNewsArchiveB64, "base64"),
-      font: Buffer.from(m.ogFontB64, "base64"),
-    })));
-  globalStore.__siteBundledData = loaded;
-  return loaded;
+  return null;
 }
 
-/** 内联字体字节（未加载或本地模式时为 null，调用方落回磁盘路径）。 */
+/** 随服务端产物打包的 OG 字体字节（dev / vitest 未命中时返回 null，调用方落回 assets/fonts）。 */
 export function bundledFont(): Buffer | null {
-  return globalStore.__siteBundledData?.font ?? null;
+  if (globalStore.__siteBundledFont) return globalStore.__siteBundledFont;
+  const fontFile = resolveLocalDataFile("noto-sans-sc-og.ttf");
+  if (!fontFile) return null;
+  globalStore.__siteBundledFont = readFileSync(fontFile);
+  return globalStore.__siteBundledFont;
 }

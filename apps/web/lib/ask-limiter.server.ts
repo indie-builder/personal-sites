@@ -21,6 +21,7 @@ const rateLimitResultSchema = Schema.Struct({
   allowed: Schema.Boolean,
   retry_after_seconds: Schema.Number.check(Schema.isFinite()).check(Schema.isInt()).check(Schema.isGreaterThanOrEqualTo(0)),
 });
+const decodeRateLimitResult = Schema.decodeUnknownEffect(rateLimitResultSchema);
 
 function positiveIntEnv(name: string, fallback: number) {
   const raw = process.env[name]?.trim();
@@ -121,8 +122,8 @@ export function checkAskRateLimit(ip: string, now = Date.now(), client?: Supabas
       maximumRequests: positiveIntEnv("ASK_RATE_LIMIT_MAX_REQUESTS", DEFAULT_MAX_REQUESTS),
       windowSeconds: positiveIntEnv("ASK_RATE_LIMIT_WINDOW_SECONDS", DEFAULT_WINDOW_SECONDS),
     }));
-    const { data, error } = yield* io("checkAskRateLimit", () =>
-      sharedClient.rpc("check_ask_rate_limit", {
+    const { data, error } = yield* io("checkAskRateLimit", (signal) => {
+      const request = sharedClient.rpc("check_ask_rate_limit", {
         p_daily_maximum_requests: dailyMaximumRequests,
         p_daily_window_seconds: dailyWindowSeconds,
         p_global_maximum_requests: globalMaximumRequests,
@@ -131,10 +132,11 @@ export function checkAskRateLimit(ip: string, now = Date.now(), client?: Supabas
         p_maximum_requests: maximumRequests,
         p_now: new Date(now).toISOString(),
         p_window_seconds: windowSeconds,
-      }),
-    );
+      });
+      return typeof request?.abortSignal === "function" ? request.abortSignal(signal) : request;
+    });
     if (error) return yield* Effect.fail(new Error(`执行公开问答共享限流失败：${error.message}`));
-    const result = yield* Schema.decodeUnknownEffect(rateLimitResultSchema)(data?.[0]);
+    const result = yield* decodeRateLimitResult(data?.[0]);
     return { allowed: result.allowed, retryAfterSeconds: result.retry_after_seconds };
   });
 }

@@ -14,22 +14,26 @@ type MotionDivProps = Omit<ComponentPropsWithRef<"div">, "style"> & {
   style?: unknown;
 };
 
-vi.mock("motion/react", () => ({
-  motion: {
+vi.mock("motion/react", () => {
+  const motionElements = {
     div: ({ children, ...motionProps }: MotionDivProps) => {
       const props = { ...motionProps };
       delete props.style;
       return createElement("div", props, children);
     },
-  },
-  useMotionValue: () => {
-    const value = { set: vi.fn() };
-    motionState.values.push(value);
-    return value;
-  },
-  useReducedMotion: () => motionState.reduceMotion,
-  useSpring: (value: unknown) => value,
-}));
+  };
+  return {
+    m: motionElements,
+    motion: motionElements,
+    useMotionValue: () => {
+      const value = { set: vi.fn() };
+      motionState.values.push(value);
+      return value;
+    },
+    useReducedMotion: () => motionState.reduceMotion,
+    useSpring: (value: unknown) => value,
+  };
+});
 
 const observers = vi.hoisted(() => ({
   intersectionDisconnect: vi.fn(),

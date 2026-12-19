@@ -1,7 +1,7 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 
 import { FILTER_REVEAL_COUNT, STREAM_EASE, STREAM_REVEAL_DURATION, STREAM_REVEAL_Y, staggerDelay } from "@/components/motion-tokens";
@@ -64,32 +64,36 @@ export function OpenSourceStream({ entries }: OpenSourceStreamProps) {
       <ol aria-live="polite" className={styles.stream} key={category}>
         {visibleEntries.map((entry, index) => {
           const animateEntry = hasFiltered && !reduceMotion && index < FILTER_REVEAL_COUNT;
+          const content = (
+            <Link params={{ slug: entry.slug }} preload="intent" to="/open-source/$slug">
+              <div className={styles.meta}>
+                <span>{getOpenSourceCategoryLabel(entry.category)}</span>
+                <span>{entry.status}</span>
+              </div>
+              <div className={styles.copy}>
+                <h2>{entry.repository}</h2>
+                <p className={styles.source}>{entry.sourceSummary}</p>
+                <div className={styles.tags}>
+                  <span>{getOpenSourceDimensionLabel(entry.dimensions[0])}</span>
+                  <span>{entry.type}</span>
+                </div>
+              </div>
+            </Link>
+          );
+          if (!animateEntry) return <li key={entry.slug}>{content}</li>;
           return (
-            <motion.li
-              animate={animateEntry ? { opacity: 1, y: 0 } : undefined}
-              initial={animateEntry ? { opacity: 0, y: `${STREAM_REVEAL_Y}rem` } : false}
+            <m.li
+              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, y: `${STREAM_REVEAL_Y}rem` }}
               key={entry.slug}
               transition={{
-                delay: animateEntry ? staggerDelay(index) : 0,
-                duration: animateEntry ? STREAM_REVEAL_DURATION : 0,
+                delay: staggerDelay(index),
+                duration: STREAM_REVEAL_DURATION,
                 ease: STREAM_EASE,
               }}
             >
-              <Link params={{ slug: entry.slug }} to="/open-source/$slug">
-                <div className={styles.meta}>
-                  <span>{getOpenSourceCategoryLabel(entry.category)}</span>
-                  <span>{entry.status}</span>
-                </div>
-                <div className={styles.copy}>
-                  <h2>{entry.repository}</h2>
-                  <p className={styles.source}>{entry.sourceSummary}</p>
-                  <div className={styles.tags}>
-                    <span>{getOpenSourceDimensionLabel(entry.dimensions[0])}</span>
-                    <span>{entry.type}</span>
-                  </div>
-                </div>
-              </Link>
-            </motion.li>
+              {content}
+            </m.li>
           );
         })}
       </ol>

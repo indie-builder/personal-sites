@@ -1,8 +1,5 @@
 "use client";
 
-import { Effect } from "effect";
-import { io } from "@site/effect";
-
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { getCurationScrollTarget, observeCurationScrollEnd } from "./curation-scroll";
@@ -39,17 +36,27 @@ const STREAM_FETCH_TIMEOUT_MS = 10_000;
  * 形状非法的 2xx 响应（items 非数组、hasMore 缺失）与失败同权回落，
  * 避免 updater 里的 TypeError 逃逸出错误 UI。
  */
-export function requestStreamPage<Item>(url: string, fallbackError: string) {
-  return io("feed.page", async (signal): Promise<StreamPage<Item> | string> => {
+export async function requestStreamPage<Item>(
+  url: string,
+  fallbackError: string,
+  externalSignal?: AbortSignal,
+): Promise<StreamPage<Item> | string> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), STREAM_FETCH_TIMEOUT_MS);
+  const signal = externalSignal && typeof AbortSignal.any === "function"
+    ? AbortSignal.any([externalSignal, controller.signal])
+    : controller.signal;
+  try {
     const response = await fetch(url, { signal });
     const payload = (await response.json().catch(() => null)) as StreamPage<Item> | null;
     if (!response.ok) return typeof payload?.error === "string" && payload.error ? payload.error : fallbackError;
     if (payload === null || !Array.isArray(payload.items) || typeof payload.hasMore !== "boolean") return fallbackError;
     return payload;
-  }).pipe(
-    Effect.timeoutOrElse({ duration: STREAM_FETCH_TIMEOUT_MS, orElse: () => Effect.fail(new Error(fallbackError)) }),
-    Effect.catch(() => Effect.succeed(fallbackError)),
-  );
+  } catch {
+    return fallbackError;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
 }
 
 type StreamFeedOptions<Item, Extra> = {
@@ -73,7 +80,7 @@ type StreamFeedOptions<Item, Extra> = {
 
 /**
  * 流式列表的公共机制：无限滚动加载更多（按 id 去重）、滚动位置跟踪，
- * 以及「详情页返回还原」的会话快照（写入门闩 + 一次性恢复 + 卸载兜底写）。
+ * 以及「详情页返回还原」的会话快照（写入门闩 + 一次性恢复 + 闲时合并写与卸载兜底写）。
  * 组件只保留各自的渲染逻辑。
  */
 export function useStreamFeed<
@@ -109,6 +116,8 @@ export function useStreamFeed<
   const writesEnabledRef = useRef(false);
   const latestRef = useRef({ hasMore, items });
   const extraRef = useRef(snapshotExtra);
+  const cancelScheduledWriteRef = useRef<(() => void) | null>(null);
+  const inflightAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     extraRef.current = snapshotExtra;
@@ -166,43 +175,63 @@ export function useStreamFeed<
     };
   }, []);
 
-  const toSnapshot = (state: { hasMore: boolean; items: Item[]; scrollTop: number }) =>
-    snapshot.to({ ...(extraRef.current?.() ?? ({} as Extra)), ...state });
+  const flushSnapshot = useCallback(() => {
+    cancelScheduledWriteRef.current?.();
+    cancelScheduledWriteRef.current = null;
+    if (!writesEnabledRef.current) return;
+    const latest = latestRef.current;
+    if (latest.items.length === 0) return;
+    snapshot.write(
+      snapshot.to({ ...(extraRef.current?.() ?? ({} as Extra)), ...latest, scrollTop: scrollTopRef.current }),
+      storageKey,
+    );
+  }, [snapshot, storageKey]);
 
-  // 分页变化时持久化快照；滚动位置与扩展字段在写入时从 ref 取最新值。
+  // 分页变化时推迟到空闲帧合并序列化，避免连续追加 400 条时同步 JSON.stringify 阻塞滚动与绘制。
   useEffect(() => {
     latestRef.current = { hasMore, items };
     if (!writesEnabledRef.current || items.length === 0) return;
-    snapshot.write(toSnapshot({ hasMore, items, scrollTop: scrollTopRef.current }), storageKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- toSnapshot 每次渲染都重建，靠 extraRef 取最新值
-  }, [hasMore, items, snapshot, storageKey]);
+    cancelScheduledWriteRef.current?.();
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(() => flushSnapshot(), { timeout: 1_000 });
+      cancelScheduledWriteRef.current = () => window.cancelIdleCallback(id);
+    } else {
+      const id = window.setTimeout(() => flushSnapshot(), 120);
+      cancelScheduledWriteRef.current = () => window.clearTimeout(id);
+    }
+  }, [flushSnapshot, hasMore, items]);
 
-  // 路由离开（点进详情）时组件卸载，兜底写一次最终状态。
-  useEffect(
-    () => () => {
-      if (!writesEnabledRef.current) return;
-      const latest = latestRef.current;
-      if (latest.items.length === 0) return;
-      snapshot.write(toSnapshot({ ...latest, scrollTop: scrollTopRef.current }), storageKey);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 卸载只执行一次
-    [snapshot, storageKey],
-  );
+  // 页面切后台、离开或路由卸载（点进详情）时同步落盘最终状态与最新 scrollTop。
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushSnapshot();
+    };
+    window.addEventListener("pagehide", flushSnapshot);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", flushSnapshot);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      inflightAbortRef.current?.abort();
+      flushSnapshot();
+    };
+  }, [flushSnapshot]);
 
   const loadMore = useCallback(async () => {
     if (isLoading || !hasMore) return;
 
     const offset = nextOffsetRef.current;
+    const controller = new AbortController();
+    inflightAbortRef.current = controller;
     setIsLoading(true);
     setLoadError(null);
     setAppendStart(items.length);
     try {
-      const page = await Effect.runPromise(
-        requestStreamPage<Item>(
-          `${apiPath}${apiPath.includes("?") ? "&" : "?"}offset=${offset}&limit=${pageSize}`,
-          loadErrorMessage,
-        ),
+      const page = await requestStreamPage<Item>(
+        `${apiPath}${apiPath.includes("?") ? "&" : "?"}offset=${offset}&limit=${pageSize}`,
+        loadErrorMessage,
+        controller.signal,
       );
+      if (controller.signal.aborted) return;
       if (typeof page === "string") {
         setLoadError(page);
         return;
@@ -214,7 +243,8 @@ export function useStreamFeed<
       });
       setHasMore(page.hasMore);
     } finally {
-      setIsLoading(false);
+      if (inflightAbortRef.current === controller) inflightAbortRef.current = null;
+      if (!controller.signal.aborted) setIsLoading(false);
     }
   }, [apiPath, hasMore, isLoading, items.length, loadErrorMessage, pageSize]);
 

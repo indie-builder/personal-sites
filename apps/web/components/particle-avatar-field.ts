@@ -231,29 +231,141 @@ export async function buildIntroStages(name: string, field: ParticleField): Prom
   return stages;
 }
 
+type CanvasPaintCache = {
+  color: string;
+  css: number;
+  ctx: CanvasRenderingContext2D;
+  dpr: number;
+  field: ParticleField | null;
+  scaledRadii: Float32Array | null;
+  themeVersion: number;
+};
+
+// 60fps 动画循环中避免每帧触发布局读取（clientWidth）与样式计算（getComputedStyle），
+// 按画布实例缓存上下文、尺寸、主题墨色及预缩放粒子半径。
+// 根节点主题监听用单实例版本号递增（不持有任何画布或缓存引用），单画布 ResizeObserver
+// 回调仅经 WeakRef 反查 WeakMap，彻底避免与 CanvasRenderingContext2D.canvas 形成 GC 环。
+const canvasPaintCaches = new WeakMap<HTMLCanvasElement, CanvasPaintCache>();
+const observerCleanup = typeof FinalizationRegistry === "function"
+  ? new FinalizationRegistry<ResizeObserver>((observer) => observer.disconnect())
+  : null;
+
+let rootThemeVersion = 0;
+let rootThemeObserverStarted = false;
+
+function ensureRootThemeObserver() {
+  if (rootThemeObserverStarted || typeof MutationObserver !== "function") return;
+  const root = document.documentElement;
+  if (!root) return;
+  rootThemeObserverStarted = true;
+  const observer = new MutationObserver(() => {
+    rootThemeVersion += 1;
+  });
+  observer.observe(root, { attributeFilter: ["class", "style", "data-theme"], attributes: true });
+}
+
+function getCanvasPaintCache(canvas: HTMLCanvasElement): CanvasPaintCache | null {
+  const existing = canvasPaintCaches.get(canvas);
+  if (existing) return existing;
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  ensureRootThemeObserver();
+
+  const cache: CanvasPaintCache = {
+    color: getComputedStyle(canvas).color,
+    css: canvas.clientWidth,
+    ctx,
+    dpr: window.devicePixelRatio || 1,
+    field: null,
+    scaledRadii: null,
+    themeVersion: rootThemeVersion,
+  };
+  canvasPaintCaches.set(canvas, cache);
+
+  if (typeof ResizeObserver === "function") {
+    const ref = new WeakRef(canvas);
+    const resizeObserver = new ResizeObserver((entries) => {
+      const target = ref.deref();
+      if (!target || !target.isConnected) {
+        resizeObserver.disconnect();
+        if (target) canvasPaintCaches.delete(target);
+        return;
+      }
+      const entry = canvasPaintCaches.get(target);
+      if (!entry) {
+        resizeObserver.disconnect();
+        return;
+      }
+      const nextCss = entries.at(-1)?.contentBoxSize?.[0]?.inlineSize ?? target.clientWidth;
+      const rounded = Math.round(nextCss);
+      if (rounded !== entry.css) {
+        entry.css = rounded;
+        entry.scaledRadii = null;
+      }
+      entry.color = getComputedStyle(target).color;
+      entry.themeVersion = rootThemeVersion;
+    });
+    resizeObserver.observe(canvas);
+    observerCleanup?.register(canvas, resizeObserver);
+  }
+
+  return cache;
+}
+
 export function paintParticleField(canvas: HTMLCanvasElement, field: ParticleField, pos: Float32Array): boolean {
-  const css = canvas.clientWidth;
-  if (css === 0) return false;
+  const cache = getCanvasPaintCache(canvas);
+  if (!cache) return false;
+
+  if (cache.css === 0) {
+    const measured = canvas.clientWidth;
+    if (measured === 0) return false;
+    cache.css = measured;
+    cache.scaledRadii = null;
+  }
+
+  if (cache.themeVersion !== rootThemeVersion) {
+    cache.color = getComputedStyle(canvas).color;
+    cache.themeVersion = rootThemeVersion;
+  }
+
+  const css = cache.css;
   const dpr = window.devicePixelRatio || 1;
   const width = Math.round(css * dpr);
-  if (canvas.width !== width) canvas.width = width;
-  if (canvas.height !== width) canvas.height = width;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return false;
+  if (canvas.width !== width || canvas.height !== width || cache.dpr !== dpr) {
+    cache.dpr = dpr;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== width) canvas.height = width;
+  }
+
+  let scaledRadii = cache.scaledRadii;
+  if (!scaledRadii || cache.field !== field) {
+    const count = field.radii.length;
+    const scale = css / field.sourceSize;
+    scaledRadii = new Float32Array(count);
+    for (let i = 0; i < count; i += 1) {
+      // 0.3px 半径下限避免亚像素圆完全不可见。
+      scaledRadii[i] = Math.max(0.3, field.radii[i] * scale);
+    }
+    cache.field = field;
+    cache.scaledRadii = scaledRadii;
+  }
+
+  const { ctx } = cache;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // 画布保持透明，页面底色即纸底；墨色取继承的 color，头像与冒险画面
   // 共用同一主题墨色，跟随浅深主题即时切换。
   ctx.clearRect(0, 0, css, css);
   ctx.beginPath();
-  for (let i = 0; i < pos.length; i += 2) {
+  for (let i = 0, p = 0; i < pos.length; i += 2, p += 1) {
     const x = pos[i] * css;
     const y = pos[i + 1] * css;
-    // 0.3px 半径下限避免亚像素圆完全不可见。
-    const r = Math.max(0.3, (field.radii[i / 2] * css) / field.sourceSize);
+    const r = scaledRadii[p];
     ctx.moveTo(x + r, y);
     ctx.arc(x, y, r, 0, TAU);
   }
-  ctx.fillStyle = getComputedStyle(canvas).color;
+  ctx.fillStyle = cache.color;
   ctx.fill();
   return true;
 }

@@ -2,6 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProfileIntroduction } from "@/components/profile-introduction";
+import { splitWrappedTextLines } from "@/components/profile-text-lines";
 import { createTypewriterDriver } from "@/components/profile-typewriter";
 
 const motionState = vi.hoisted(() => ({
@@ -112,5 +113,24 @@ describe("ProfileIntroduction", () => {
     expect(heading.textContent).toBe("你好，");
     expect(heading.classList.contains("is-typing")).toBe(false);
     expect(screen.getByText("稳定的中文正文。", { selector: ".sr-only" })).toBeDefined();
+  });
+
+  it("splits wrapped text lines identically to linear scan with O(lines * log N) probes", () => {
+    const lineWidth = 50;
+    const text = Array.from({ length: 6 }, (_, line) => String.fromCharCode(65 + line).repeat(lineWidth)).join("");
+    let probes = 0;
+    const lines = splitWrappedTextLines(text, (index) => {
+      probes += 1;
+      return Math.floor(index / lineWidth) * 24;
+    });
+    expect(lines).toEqual(
+      Array.from({ length: 6 }, (_, line) => String.fromCharCode(65 + line).repeat(lineWidth)),
+    );
+    expect(probes).toBeLessThan(60);
+
+    expect(splitWrappedTextLines("", () => 0)).toEqual([]);
+    expect(splitWrappedTextLines("x", () => 10)).toEqual(["x"]);
+    expect(splitWrappedTextLines("ab", (i) => i * 24)).toEqual(["a", "b"]);
+    expect(splitWrappedTextLines("single line", () => 12)).toEqual(["single line"]);
   });
 });

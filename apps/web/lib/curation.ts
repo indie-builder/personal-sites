@@ -1,7 +1,8 @@
 import { attempt } from "@site/effect";
 import "@tanstack/react-start/server-only";
 
-import { Effect, Schema } from "effect";
+import type Database from "better-sqlite3";
+import { Effect, Schema, Struct } from "effect";
 
 import { CURATION_PAGE_SIZE, curationItemSchema } from "@/lib/curation-types";
 import type { CurationItem, CurationListItem } from "@/lib/curation-types";
@@ -9,11 +10,41 @@ import { CURATION_MAX_OFFSET } from "@/lib/page-cache";
 import { contentJsonRowSchema, getPublicDatabase } from "@/lib/public-database";
 
 const CURATION_INTERNAL_MAX_LIMIT = 10_000;
+const MAX_PAGE_CACHE_ENTRIES = 512;
+const MAX_DETAIL_CACHE_ENTRIES = 512;
 
 const curationNeighborRowSchema = Schema.Struct({
   id: Schema.String.check(Schema.isMinLength(1)),
   title: Schema.String.check(Schema.isMinLength(1)),
 });
+const curationTagRowSchema = Schema.Struct({
+  id: Schema.String,
+  tags: Schema.String,
+});
+const curationListSourceSchema = curationItemSchema.mapFields(
+  Struct.pick([
+    "author",
+    "collectedAt",
+    "design",
+    "id",
+    "media",
+    "publishedAt",
+    "quoteContext",
+    "source",
+    "summary",
+    "tags",
+    "text",
+    "title",
+  ]),
+);
+
+const decodeContentJsonRow = Schema.decodeUnknownSync(contentJsonRowSchema);
+const decodeCurationItem = Schema.decodeUnknownSync(curationItemSchema);
+const decodeCurationListSource = Schema.decodeUnknownSync(curationListSourceSchema);
+const decodeCurationNeighborRow = Schema.decodeUnknownSync(curationNeighborRowSchema);
+const decodeTagRow = Schema.decodeUnknownSync(curationTagRowSchema);
+const decodeTagArray = Schema.decodeUnknownSync(Schema.Array(Schema.String));
+
 const ATTACHMENT_LABELS = {
   animated_gif: "GIF",
   photo: "图片",
@@ -29,7 +60,10 @@ const CURATION_DESIGN_INCLUDE = "json_extract(content_json, '$.design.status') =
 /** 提示词栏目的流归属标签；开放标签只用于筛选，不构成固定枚举。 */
 export const PROMPT_TAG = "提示词";
 const CURATION_PROMPT_INCLUDE = `EXISTS (SELECT 1 FROM json_each(content_json, '$.tags') WHERE value = '${PROMPT_TAG}')`;
+const CURATION_DETAIL_SQL = "SELECT content_json FROM curation_items WHERE id = ?";
 
+type CurationListSource = typeof curationListSourceSchema.Type;
+type CurationPageResult = { hasMore: boolean; items: CurationListItem[] };
 type CurationTagSummary = { tag: string; count: number; headId: string };
 type CurationNeighborEntry = { id: string; title: string };
 type CurationNeighborPair = { newer: CurationNeighborEntry | null; older: CurationNeighborEntry | null };
@@ -37,14 +71,17 @@ type CurationNeighborContext = "curation" | "design" | "prompts";
 type CurationPlatform = "douyin" | "x";
 
 type DatabaseCache = {
+  details: Map<string, CurationItem | null>;
   neighbors: Partial<Record<CurationNeighborContext, Map<string, CurationNeighborPair>>>;
+  pages: Map<string, CurationPageResult>;
+  statements: Map<string, Database.Statement>;
   tags: {
     all?: { list: CurationTagSummary[]; set: Set<string> };
     prompts?: { list: CurationTagSummary[]; set: Set<string> };
   };
 };
 
-// curation.sqlite 随部署只读打包，进程内按数据库实例记忆化标签统计与相邻索引，避免每次请求扫全表。
+// curation.sqlite 随部署只读打包，进程内按数据库实例记忆化分页、详情、标签统计与相邻索引，避免每次请求扫全表。
 let curationDatabaseCaches = new WeakMap<object, DatabaseCache>();
 
 export function resetCurationCacheForTests() {
@@ -54,18 +91,40 @@ export function resetCurationCacheForTests() {
 function getDatabaseCache(database: object): DatabaseCache {
   let cache = curationDatabaseCaches.get(database);
   if (!cache) {
-    cache = { neighbors: {}, tags: {} };
+    cache = { details: new Map(), neighbors: {}, pages: new Map(), statements: new Map(), tags: {} };
     curationDatabaseCaches.set(database, cache);
   }
   return cache;
 }
 
+function getPreparedStatement(database: Database.Database, cache: DatabaseCache, sql: string) {
+  let statement = cache.statements.get(sql);
+  if (!statement) {
+    statement = database.prepare(sql);
+    cache.statements.set(sql, statement);
+  }
+  return statement;
+}
+
+function setBoundedEntry<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number) {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > maxSize) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) map.delete(oldestKey);
+  }
+}
+
 function parseCurationItem(contentJson: string) {
-  return Schema.decodeUnknownSync(curationItemSchema)(JSON.parse(contentJson));
+  return decodeCurationItem(JSON.parse(contentJson));
+}
+
+function parseCurationListSource(contentJson: string) {
+  return decodeCurationListSource(JSON.parse(contentJson));
 }
 
 /** 把投影行折成列表条目：media/quoteContext 归并为附件登记词，原文与标签随行。 */
-function toCurationListItem(item: CurationItem): CurationListItem {
+function toCurationListItem(item: CurationListSource): CurationListItem {
   const mediaKinds = [...new Set(item.media.map((media) => media.type))];
   const attachments: string[] = mediaKinds.map((kind) => ATTACHMENT_LABELS[kind]);
   if (item.quoteContext) attachments.push("引用");
@@ -85,24 +144,19 @@ function toCurationListItem(item: CurationItem): CurationListItem {
   };
 }
 
-function readCurationTagData(promptOnly: boolean) {
-  const database = getPublicDatabase();
+function readCurationTagData(promptOnly: boolean, database = getPublicDatabase()) {
   const cache = getDatabaseCache(database);
   const key = promptOnly ? "prompts" : "all";
   const existing = cache.tags[key];
   if (existing) return existing;
 
-  const rows = database
-    .prepare(
-      `SELECT id, json_extract(content_json, '$.tags') AS tags
-      FROM curation_items WHERE ${CURATION_PLATFORM} = 'x'${promptOnly ? ` AND ${CURATION_PROMPT_INCLUDE}` : ""} ORDER BY ${CURATION_ORDER}`,
-    )
-    .all();
+  const sql = `SELECT id, json_extract(content_json, '$.tags') AS tags
+      FROM curation_items WHERE ${CURATION_PLATFORM} = 'x'${promptOnly ? ` AND ${CURATION_PROMPT_INCLUDE}` : ""} ORDER BY ${CURATION_ORDER}`;
+  const rows = getPreparedStatement(database, cache, sql).all();
   const tags = new Map<string, CurationTagSummary>();
-  const rowSchema = Schema.Struct({ id: Schema.String, tags: Schema.String });
   for (const row of rows) {
-    const parsed = Schema.decodeUnknownSync(rowSchema)(row);
-    for (const tag of new Set(Schema.decodeUnknownSync(Schema.Array(Schema.String))(JSON.parse(parsed.tags)))) {
+    const parsed = decodeTagRow(row);
+    for (const tag of new Set(decodeTagArray(JSON.parse(parsed.tags)))) {
       const entry = tags.get(tag) ?? { tag, count: 0, headId: parsed.id };
       entry.count += 1;
       tags.set(tag, entry);
@@ -127,7 +181,7 @@ function readCurationTagData(promptOnly: boolean) {
     list = [...tags.values()].sort((a, b) => (priority[b.tag] ?? 0) - (priority[a.tag] ?? 0) || b.count - a.count);
   }
   const entry = { list, set: new Set(list.map(({ tag }) => tag)) };
-  cache.tags[key] = entry;
+  if (database.readonly) cache.tags[key] = entry;
   return entry;
 }
 
@@ -136,12 +190,19 @@ export function isKnownCurationTag(tag: string, promptOnly = false) {
   return readCurationTagData(promptOnly).set.has(tag);
 }
 
-function selectCurationRows(where: string, parameters: unknown[], offset: number, limit: number) {
-  return getPublicDatabase()
-    .prepare(`SELECT content_json FROM curation_items WHERE ${where} LIMIT ? OFFSET ?`)
+function selectCurationRows(
+  database: Database.Database,
+  cache: DatabaseCache,
+  where: string,
+  parameters: unknown[],
+  offset: number,
+  limit: number,
+) {
+  const sql = `SELECT content_json FROM curation_items WHERE ${where} LIMIT ? OFFSET ?`;
+  return getPreparedStatement(database, cache, sql)
     .all(...parameters, limit + 1, offset)
-    .map((row) => Schema.decodeUnknownSync(contentJsonRowSchema)(row))
-    .map((row) => toCurationListItem(parseCurationItem(row.content_json)));
+    .map((row) => decodeContentJsonRow(row))
+    .map((row) => toCurationListItem(parseCurationListSource(row.content_json)));
 }
 
 function getCurationPageByPlatform(
@@ -163,8 +224,15 @@ function getCurationPageByPlatform(
     return Effect.fail(new Error("分页参数无效。"));
   }
   return attempt("curation.page", () => {
-    if (tag !== null && !isKnownCurationTag(tag, promptOnly)) {
+    const database = getPublicDatabase();
+    if (tag !== null && !readCurationTagData(promptOnly, database).set.has(tag)) {
       return { hasMore: false, items: [] };
+    }
+    const cache = getDatabaseCache(database);
+    const cacheKey = `${platform}|${designOnly ? 1 : 0}|${promptOnly ? 1 : 0}|${tag ?? ""}|${offset}|${limit}`;
+    if (database.readonly) {
+      const cached = cache.pages.get(cacheKey);
+      if (cached) return { hasMore: cached.hasMore, items: [...cached.items] };
     }
     const where = designOnly
       ? `${CURATION_PLATFORM} = 'x' AND ${CURATION_DESIGN_INCLUDE}`
@@ -172,13 +240,19 @@ function getCurationPageByPlatform(
         ? `${CURATION_PLATFORM} = 'x' AND ${CURATION_PROMPT_INCLUDE}`
         : `${CURATION_PLATFORM} = ?`;
     const order = ORDER_BY_PLATFORM[platform];
-    const items = selectCurationRows(
+    const rows = selectCurationRows(
+      database,
+      cache,
       `${where}${tag ? " AND EXISTS (SELECT 1 FROM json_each(content_json, '$.tags') WHERE value = ?)" : ""} ORDER BY ${order}`,
       [...(designOnly || promptOnly ? [] : [platform]), ...(tag ? [tag] : [])],
       offset,
       limit,
     );
-    return { hasMore: items.length > limit, items: items.slice(0, limit) };
+    const result: CurationPageResult = { hasMore: rows.length > limit, items: rows.slice(0, limit) };
+    if (database.readonly) {
+      setBoundedEntry(cache.pages, cacheKey, result, MAX_PAGE_CACHE_ENTRIES);
+    }
+    return { hasMore: result.hasMore, items: [...result.items] };
   });
 }
 
@@ -222,15 +296,13 @@ function readNeighborIndex(context: CurationNeighborContext) {
 
   const index = new Map<string, CurationNeighborPair>();
   for (const platform of ["x", "douyin"] as const) {
-    const rows = database
-      .prepare(
-        `SELECT id, title FROM curation_items
+    const sql = `SELECT id, title FROM curation_items
       WHERE ${CURATION_PLATFORM} = ?
         ${NEIGHBOR_INCLUDE[context]}
-      ORDER BY ${ORDER_BY_PLATFORM[platform]}`,
-      )
+      ORDER BY ${ORDER_BY_PLATFORM[platform]}`;
+    const rows = getPreparedStatement(database, cache, sql)
       .all(platform)
-      .map((row) => Schema.decodeUnknownSync(curationNeighborRowSchema)(row));
+      .map((row) => decodeCurationNeighborRow(row));
     for (let position = 0; position < rows.length; position += 1) {
       const current = rows[position]!;
       index.set(current.id, {
@@ -239,7 +311,7 @@ function readNeighborIndex(context: CurationNeighborContext) {
       });
     }
   }
-  cache.neighbors[context] = index;
+  if (database.readonly) cache.neighbors[context] = index;
   return index;
 }
 
@@ -252,8 +324,16 @@ export function getCurationNeighbors(id: string, context: CurationNeighborContex
 
 export function findCurationItem(id: string) {
   return attempt("curation.detail", () => {
-    const row = getPublicDatabase().prepare("SELECT content_json FROM curation_items WHERE id = ?").get(id);
-    if (!row) return null;
-    return parseCurationItem(Schema.decodeUnknownSync(contentJsonRowSchema)(row).content_json);
+    const database = getPublicDatabase();
+    const cache = getDatabaseCache(database);
+    if (database.readonly && cache.details.has(id)) {
+      return cache.details.get(id) ?? null;
+    }
+    const row = getPreparedStatement(database, cache, CURATION_DETAIL_SQL).get(id);
+    const item = row ? parseCurationItem(decodeContentJsonRow(row).content_json) : null;
+    if (database.readonly) {
+      setBoundedEntry(cache.details, id, item, MAX_DETAIL_CACHE_ENTRIES);
+    }
+    return item;
   });
 }
