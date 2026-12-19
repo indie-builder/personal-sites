@@ -15,7 +15,7 @@ describe("createPaginatedFeedRoute", () => {
     const response = await GET(request("?offset=0&limit=20"));
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("public, s-maxage=300, stale-while-revalidate=600");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=31536000, stale-while-revalidate=86400");
     expect(readPage).toHaveBeenLastCalledWith(0, 20);
   });
 

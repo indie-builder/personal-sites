@@ -3,7 +3,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { DesignEntryLoading } from "@/components/curation-entry-loading";
 import { CurationEntryView } from "@/components/curation-entry";
 import { buildCurationEntryHead } from "@/components/curation-entry-head";
-import { isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
+import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchCurationEntry } from "@/src/functions/content";
 
 // 迁移前本路由禁止 loading.tsx：设计板块会为 design 状态非 include 的条目抛出
@@ -24,7 +24,9 @@ export const Route = createFileRoute("/design/$id")({
       },
     },
   },
-  headers: () => ({ "Cache-Control": pageCacheControl(300) }),
+  headers: () => ({ "Cache-Control": pageCacheControl(DEPLOY_FROZEN_CDN_SECONDS, DEPLOY_FROZEN_BROWSER_SECONDS) }),
+  staleTime: Number.POSITIVE_INFINITY,
+  preloadStaleTime: Number.POSITIVE_INFINITY,
   loader: async ({ params }) => {
     if (!isValidContentId(params.id)) throw notFound();
     const entry = await fetchCurationEntry({ data: { context: "design", id: params.id } });

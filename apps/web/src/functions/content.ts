@@ -15,13 +15,13 @@ import {
 } from "@/lib/curation";
 import { getOpenSourceEntry, getOpenSourceListEntries } from "@/lib/open-source";
 import { AI_NEWS_MAX_OFFSET, CURATION_MAX_OFFSET, NEGATIVE_CACHE_CONTROL, SAFE_ID_PATTERN } from "@/lib/page-cache";
-import { PUBLIC_FEED_CACHE_CONTROL } from "@/lib/paginated-route";
+import { PUBLIC_FEED_CACHE_CONTROL, STATIC_FEED_CACHE_CONTROL } from "@/lib/paginated-route";
 
 // 页面数据的全部服务端读取集中在这组 server functions：loader 在浏览器端也会执行，
 // 这里是 SQLite/Supabase 读取与客户端 bundle 之间唯一的合法边界。
 // `.validator(...)` 会同时打包进客户端与服务端，使用零依赖纯函数校验避免把 effect/Schema 拉进首屏主包。
 
-const AI_NEWS_SERVER_FN_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=600";
+const AI_NEWS_SERVER_FN_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=86400";
 const AI_NEWS_MAX_LIMIT = 50;
 const CURATION_MAX_LIMIT = 20;
 
@@ -138,7 +138,7 @@ export const fetchCurationFeed = createServerFn({ method: "GET" })
       }),
       "每日关注",
     );
-    setPublicServerFnCacheControl(PUBLIC_FEED_CACHE_CONTROL);
+    setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
     return result;
   });
 
@@ -147,7 +147,7 @@ export const fetchDesignPage = createServerFn({ method: "GET" })
   .validator((input: unknown) => validatePageInput(input, CURATION_MAX_LIMIT, CURATION_MAX_OFFSET))
   .handler(async ({ data }) => {
     const page = await runServerRead(getDesignCurationPage(data.offset, data.limit), "设计收藏");
-    setPublicServerFnCacheControl(PUBLIC_FEED_CACHE_CONTROL);
+    setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
     return page;
   });
 
@@ -156,7 +156,7 @@ export const fetchDouyinPage = createServerFn({ method: "GET" })
   .validator((input: unknown) => validatePageInput(input, CURATION_MAX_LIMIT, CURATION_MAX_OFFSET))
   .handler(async ({ data }) => {
     const page = await runServerRead(getDouyinCurationPage(data.offset, data.limit), "抖音收藏");
-    setPublicServerFnCacheControl(PUBLIC_FEED_CACHE_CONTROL);
+    setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
     return page;
   });
 
@@ -171,7 +171,7 @@ export const fetchPromptsPage = createServerFn({ method: "GET" })
       }),
       "提示词",
     );
-    setPublicServerFnCacheControl(PUBLIC_FEED_CACHE_CONTROL);
+    setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
     return result;
   });
 
@@ -179,7 +179,7 @@ export const fetchPromptsPage = createServerFn({ method: "GET" })
 export const fetchOpenSourceEntries = createServerFn({ method: "GET" })
   .handler(async () => {
     const entries = await runServerRead(getOpenSourceListEntries(), "开源关注");
-    setPublicServerFnCacheControl(PUBLIC_FEED_CACHE_CONTROL);
+    setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
     return entries;
   });
 
@@ -188,7 +188,7 @@ export const fetchOpenSourceEntry = createServerFn({ method: "GET" })
   .validator((input: unknown) => ({ slug: parseSafeId(asRecord(input).slug) }))
   .handler(async ({ data }) => {
     const entry = await runServerRead(getOpenSourceEntry(data.slug), "开源关注详情");
-    if (entry) setPublicServerFnCacheControl(PUBLIC_FEED_CACHE_CONTROL);
+    if (entry) setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
     else setMissingResponseCacheControl();
     return entry;
   });
@@ -218,6 +218,6 @@ export const fetchCurationEntry = createServerFn({ method: "GET" })
       setMissingResponseCacheControl();
       return null;
     }
-    setPublicServerFnCacheControl(PUBLIC_FEED_CACHE_CONTROL);
+    setPublicServerFnCacheControl(STATIC_FEED_CACHE_CONTROL);
     return { item, neighbors };
   });

@@ -2,7 +2,8 @@ import { Deferred, Effect, Schema } from "effect";
 import { attempt, io } from "@site/effect";
 import "@tanstack/react-start/server-only";
 
-import { AI_NEWS_PAGE_SIZE, aiNewsItemContentSchema, aiNewsListRowSchema } from "@/lib/ai-news-types";
+import { aiNewsItemContentSchema, aiNewsListRowSchema } from "@/lib/ai-news-schema";
+import { AI_NEWS_PAGE_SIZE } from "@/lib/ai-news-types";
 import type { AiNewsItem, AiNewsListItem } from "@/lib/ai-news-types";
 import { getAiNewsArchive } from "@/lib/ai-news-archive.server";
 import { AI_NEWS_MAX_OFFSET, isValidContentId } from "@/lib/page-cache";
@@ -18,7 +19,7 @@ import {
 } from "@site/public-data/ai-news/archive.mjs";
 
 const AI_NEWS_INTERNAL_MAX_LIMIT = 2_500;
-const LIVE_CACHE_TTL_MS = 45_000;
+const LIVE_CACHE_TTL_MS = 120_000;
 const MISSING_ITEM_TTL_MS = 60_000;
 const MAX_MISSING_ITEM_CACHE_SIZE = 500;
 const MAX_ITEM_DETAIL_CACHE_SIZE = 500;

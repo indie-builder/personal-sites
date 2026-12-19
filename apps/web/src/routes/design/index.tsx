@@ -4,7 +4,7 @@ import { CurationStream } from "@/components/curation-stream";
 import { FeedPage } from "@/components/page-shell";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import { canonicalLinks } from "@/lib/metadata";
-import { pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
+import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchDesignPage } from "@/src/functions/content";
 
 export const Route = createFileRoute("/design/")({
@@ -13,7 +13,9 @@ export const Route = createFileRoute("/design/")({
       GET: ({ request, next }) => redirectUnexpectedSearch(request) ?? next(),
     },
   },
-  headers: () => ({ "Cache-Control": pageCacheControl(300) }),
+  headers: () => ({ "Cache-Control": pageCacheControl(DEPLOY_FROZEN_CDN_SECONDS, DEPLOY_FROZEN_BROWSER_SECONDS) }),
+  staleTime: Number.POSITIVE_INFINITY,
+  preloadStaleTime: Number.POSITIVE_INFINITY,
   loader: () => ({ designPage: fetchDesignPage({ data: { limit: CURATION_PAGE_SIZE, offset: 0 } }) }),
   head: () => ({
     links: canonicalLinks("/design"),

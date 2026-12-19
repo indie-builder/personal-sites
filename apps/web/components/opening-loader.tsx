@@ -30,6 +30,19 @@ export function OpeningLoader() {
     setPhase((current) => (current === "preparing" ? "playing" : current));
   }, []);
 
+  const skip = useCallback(() => {
+    setPhase((current) => (current === "preparing" || current === "playing" ? "leaving" : current));
+  }, []);
+
+  useEffect(() => {
+    if (sessionPlayed || phase === "complete" || phase === "leaving") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") skip();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [phase, sessionPlayed, skip]);
+
   useEffect(() => {
     if (sessionPlayed || phase !== "preparing") return;
     const fallback = window.setTimeout(start, 1_200);
@@ -72,6 +85,7 @@ export function OpeningLoader() {
       aria-live="polite"
       className={`opening-loader opening-loader--${phase}`}
       initial={false}
+      onClick={skip}
       onAnimationComplete={() => {
         if (!leaving) return;
         markOpeningPlayed();

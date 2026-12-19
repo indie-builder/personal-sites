@@ -49,7 +49,7 @@ describe("douyin curation split", () => {
   it("/api/douyin 只返回抖音条目并带公开缓存头", async () => {
     const response = await GET({ request: new Request("http://localhost/api/douyin?offset=0&limit=20") });
     expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toContain("s-maxage=300");
+    expect(response.headers.get("cache-control")).toContain("s-maxage=31536000");
     const payload = await response.json();
     expect(payload.items.length).toBeGreaterThan(0);
     expect(payload.items.every((item: { source: { platform: string } }) => item.source.platform === "douyin")).toBe(

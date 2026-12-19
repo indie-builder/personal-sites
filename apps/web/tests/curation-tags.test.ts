@@ -55,7 +55,7 @@ describe("curation topic filters", () => {
   it("filters the API before pagination and retains public cache headers", async () => {
     const response = await GET({ request: new Request("http://localhost/api/curation?tag=%E6%8F%90%E7%A4%BA%E8%AF%8D&offset=20") });
     expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toContain("s-maxage=300");
+    expect(response.headers.get("cache-control")).toContain("s-maxage=31536000");
     expect(await response.json()).toEqual(await Effect.runPromise(getCurationPage(20, 20, "提示词")));
     const unfiltered = await GET({ request: new Request("http://localhost/api/curation") });
     expect(await unfiltered.json()).toEqual(await Effect.runPromise(getCurationPage()));

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 // Only approved public snapshots enter the Web deployment. Never copy the data directory recursively.
 //
 // 产物写入 apps/web/data/：dev / vitest / 本地预览直接按路径只读开库；生产构建由
-// Nitro hooks.compiled 将同名原始二进制快照与 OG 字体复制到 serverDir/data/，
+// Nitro hooks.compiled 将同名原始二进制快照复制到 serverDir/data/，
 // 避免把数十 MB SQLite 编进 base64 JS 模块拖慢冷启动与内存占用。
 const dataDir = new URL("../data/", import.meta.url);
 mkdirSync(dataDir, { recursive: true });

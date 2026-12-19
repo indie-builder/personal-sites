@@ -167,13 +167,13 @@ describe("server functions 边界校验与缓存头", () => {
     await fetchAiNewsPage({ data: { limit: 50, offset: 0 } });
     expect(serverFnRuntime.setResponseHeader).toHaveBeenLastCalledWith(
       "Cache-Control",
-      "public, s-maxage=60, stale-while-revalidate=600",
+      "public, s-maxage=300, stale-while-revalidate=86400",
     );
 
     await fetchOpenSourceEntries();
     expect(serverFnRuntime.setResponseHeader).toHaveBeenLastCalledWith(
       "Cache-Control",
-      "public, s-maxage=300, stale-while-revalidate=600",
+      "public, max-age=60, s-maxage=31536000, stale-while-revalidate=86400",
     );
 
     await fetchAiNewsItem({ data: { id: "missing-item" } });

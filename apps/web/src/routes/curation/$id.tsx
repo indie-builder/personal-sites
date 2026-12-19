@@ -3,7 +3,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { CurationEntryLoading } from "@/components/curation-entry-loading";
 import { CurationEntryView } from "@/components/curation-entry";
 import { buildCurationEntryHead } from "@/components/curation-entry-head";
-import { isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
+import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchCurationEntry } from "@/src/functions/content";
 
 // 注意：板块归属为 curation 的剪报详情；设计板块的同一份条目在 /design/$id。
@@ -22,7 +22,9 @@ export const Route = createFileRoute("/curation/$id")({
       },
     },
   },
-  headers: () => ({ "Cache-Control": pageCacheControl(300) }),
+  headers: () => ({ "Cache-Control": pageCacheControl(DEPLOY_FROZEN_CDN_SECONDS, DEPLOY_FROZEN_BROWSER_SECONDS) }),
+  staleTime: Number.POSITIVE_INFINITY,
+  preloadStaleTime: Number.POSITIVE_INFINITY,
   loader: async ({ params }) => {
     if (!isValidContentId(params.id)) throw notFound();
     const entry = await fetchCurationEntry({ data: { context: "curation", id: params.id } });

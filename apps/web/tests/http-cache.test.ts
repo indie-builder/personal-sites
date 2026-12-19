@@ -103,9 +103,9 @@ describe("http-cache & ETag/compression helpers", () => {
 
 describe("SSR HTML response cache (src/server.ts)", () => {
   it("classifies public stateless HTML routes vs bypassed routes accurately", () => {
-    expect(resolveSsrHtmlCacheTtlMs(new URL("http://localhost/"))).toBe(45_000);
-    expect(resolveSsrHtmlCacheTtlMs(new URL("http://localhost/ai-news"))).toBe(45_000);
-    expect(resolveSsrHtmlCacheTtlMs(new URL("http://localhost/ai-news/abc_123"))).toBe(45_000);
+    expect(resolveSsrHtmlCacheTtlMs(new URL("http://localhost/"))).toBe(120_000);
+    expect(resolveSsrHtmlCacheTtlMs(new URL("http://localhost/ai-news"))).toBe(120_000);
+    expect(resolveSsrHtmlCacheTtlMs(new URL("http://localhost/ai-news/abc_123"))).toBe(120_000);
     expect(resolveSsrHtmlCacheTtlMs(new URL("http://localhost/curation"))).toBe(Number.POSITIVE_INFINITY);
     expect(resolveSsrHtmlCacheTtlMs(new URL("http://localhost/prompts?tag=%E6%8F%90%E7%A4%BA%E8%AF%8D"))).toBe(Number.POSITIVE_INFINITY);
     expect(resolveSsrHtmlCacheTtlMs(new URL("http://localhost/open-source/repo-1"))).toBe(Number.POSITIVE_INFINITY);
@@ -135,9 +135,11 @@ describe("SSR HTML response cache (src/server.ts)", () => {
     expect(r1.status).toBe(200);
     expect(await r1.text()).toBe(html);
     expect(await r2.text()).toBe(html);
+    const etag = r2.headers.get("etag");
+    expect(etag).toBeTruthy();
 
     const r3 = await handleServerRequest(
-      new Request("http://localhost/curation", { headers: { "if-none-match": r1.headers.get("etag")! } }),
+      new Request("http://localhost/curation", { headers: { "if-none-match": etag! } }),
       delegate,
       { bypassCache: false },
     );
@@ -151,8 +153,11 @@ describe("SSR HTML response cache (src/server.ts)", () => {
         status: 200,
       }),
     );
-    await handleServerRequest(new Request("http://localhost/douyin"), errorDelegate, { bypassCache: false });
-    await handleServerRequest(new Request("http://localhost/douyin"), errorDelegate, { bypassCache: false });
+    const e1 = await handleServerRequest(new Request("http://localhost/douyin"), errorDelegate, { bypassCache: false });
+    await e1.text();
+    await Promise.resolve();
+    const e2 = await handleServerRequest(new Request("http://localhost/douyin"), errorDelegate, { bypassCache: false });
+    await e2.text();
     expect(errorDelegate).toHaveBeenCalledTimes(2);
 
     // Set-Cookie responses must never be cached
@@ -165,6 +170,51 @@ describe("SSR HTML response cache (src/server.ts)", () => {
     await handleServerRequest(new Request("http://localhost/design"), cookieDelegate, { bypassCache: false });
     await handleServerRequest(new Request("http://localhost/design"), cookieDelegate, { bypassCache: false });
     expect(cookieDelegate).toHaveBeenCalledTimes(2);
+  });
+
+  it("streams the first HTML chunk immediately on cache miss and serves cached ETag afterwards", async () => {
+    vi.stubEnv("VERCEL", "0");
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const delegate = vi.fn(async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(c) {
+            controller = c;
+          },
+        }),
+        {
+          headers: { "Cache-Control": "public, s-maxage=300", "Content-Type": "text/html; charset=utf-8" },
+          status: 200,
+        },
+      ),
+    );
+
+    const miss = await handleServerRequest(new Request("http://localhost/open-source"), delegate, { bypassCache: false });
+    const reader = miss.body!.getReader();
+    controller.enqueue(encoder.encode("<!doctype html><html><body>shell"));
+    const firstChunk = await reader.read();
+    expect(firstChunk.done).toBe(false);
+    expect(decoder.decode(firstChunk.value)).toBe("<!doctype html><html><body>shell");
+
+    // Finish the stream so background caching can commit.
+    controller.enqueue(encoder.encode("<main>feed</main></body></html>"));
+    controller.close();
+    const secondChunk = await reader.read();
+    expect(decoder.decode(secondChunk.value)).toBe("<main>feed</main></body></html>");
+    while (!(await reader.read()).done) {
+      // drain
+    }
+
+    // Flush background cacheStream reader.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const hit = await handleServerRequest(new Request("http://localhost/open-source"), delegate, { bypassCache: false });
+    expect(delegate).toHaveBeenCalledTimes(1);
+    expect(hit.status).toBe(200);
+    expect(hit.headers.get("etag")).toBeTruthy();
+    expect(await hit.text()).toBe("<!doctype html><html><body>shell<main>feed</main></body></html>");
   });
 });
 

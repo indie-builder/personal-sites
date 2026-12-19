@@ -1,13 +1,11 @@
 "use client";
 
-import { Dialog } from "radix-ui";
-import { PanelRightClose, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantSprite, SpriteWalker } from "./assistant-sprite";
 import { STREAM_EASE_CSS } from "./motion-tokens";
 import styles from "./ask-assistant.module.css";
 
-const AskChat = lazy(() => import("./ask-chat").then((module) => ({ default: module.AskChat })));
+const AskDialog = lazy(() => import("./ask-dialog").then((module) => ({ default: module.AskDialog })));
 type Phase = "closed" | "sinking" | "open" | "closing";
 
 export function AskAssistant() {
@@ -149,8 +147,17 @@ export function AskAssistant() {
     if (!skip) timer.current = setTimeout(() => setPhase("closed"), 450);
   }
 
+  const restoreFocus = useCallback(() => {
+    if (trigger.current && !trigger.current.disabled) {
+      restoreFocusAfterEntry.current = false;
+      trigger.current.focus({ preventScroll: true });
+    } else {
+      restoreFocusAfterEntry.current = true;
+    }
+  }, []);
+
   return (
-    <Dialog.Root modal={compact} open={shown} onOpenChange={(open) => { if (!open) close(); }}>
+    <>
       <div className={styles.launcher} data-phase={phase} data-instant={instant} data-entered={entered}>
         <SpriteWalker key={appearance} paused={!entered || phase !== "closed"}>
           <button ref={trigger} disabled={!entered} className={styles.trigger} aria-label="和像素助手聊聊" aria-haspopup="dialog" aria-expanded={shown} type="button" onClick={(event) => {
@@ -166,26 +173,18 @@ export function AskAssistant() {
           </button>
         </SpriteWalker>
       </div>
-      <Dialog.Portal>
-        {/* Radix 1.1 只按 modal 提供焦点圈闭与背景屏蔽行为，不渲染 aria-modal；移动端全屏面板需要显式标注。 */}
-        <Dialog.Content aria-modal={compact} className={styles.panel} data-phase={phase} data-instant={instant}
-          onInteractOutside={(event) => event.preventDefault()}
-          onOpenAutoFocus={(event) => { event.preventDefault(); document.querySelector<HTMLButtonElement>('[aria-label="关闭问一问"]')?.focus(); }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            if (trigger.current && !trigger.current.disabled) {
-              restoreFocusAfterEntry.current = false;
-              trigger.current.focus({ preventScroll: true });
-            } else restoreFocusAfterEntry.current = true;
-          }}>
-          <Dialog.Title className="sr-only">问一问</Dialog.Title>
-          <Dialog.Description className="sr-only">基于陈远公开资料的 AI 助手</Dialog.Description>
-          <button className={styles.close} aria-label="关闭问一问" type="button" onClick={close}><PanelRightClose className={styles.desktopClose} size={16} /><X className={styles.mobileClose} size={20} /></button>
-          <Suspense fallback={<p className={styles.loading} role="status">正在打开问一问…</p>}>
-            <AskChat />
-          </Suspense>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      {phase !== "closed" ? (
+        <Suspense fallback={null}>
+          <AskDialog
+            compact={compact}
+            instant={instant}
+            open={shown}
+            phase={phase}
+            onClose={close}
+            onRestoreFocus={restoreFocus}
+          />
+        </Suspense>
+      ) : null}
+    </>
   );
 }

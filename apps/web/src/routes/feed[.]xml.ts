@@ -12,7 +12,7 @@ import {
 } from "@/server/http-cache";
 
 const NEGATIVE_CACHE_CONTROL = "public, s-maxage=60";
-const FEED_CACHE_TTL_MS = 45_000;
+const FEED_CACHE_TTL_MS = 120_000;
 const feedCache = new HttpResponseCache(1);
 
 const escapeXml = (value: string) =>

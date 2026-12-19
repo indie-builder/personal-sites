@@ -15,12 +15,20 @@ export function isValidContentId(value: string) {
   return SAFE_ID_PATTERN.test(value);
 }
 
+/** 随部署冻结的公开页面与接口 CDN 缓存时长（1 年，新部署由 Vercel 自动失效）。 */
+export const DEPLOY_FROZEN_CDN_SECONDS = 31_536_000;
+
+/** 随部署冻结页面的浏览器短缓存时长（秒）。 */
+export const DEPLOY_FROZEN_BROWSER_SECONDS = 60;
+
 /**
  * 页面外壳的 ISR 等价缓存头：s-maxage 档位对应原 `export const revalidate`，
  * stale-while-revalidate 提供过期后的后台再生窗口（由 CDN 兑现）。
  */
-export function pageCacheControl(seconds: number) {
-  return `public, s-maxage=${seconds}, stale-while-revalidate=86400`;
+export function pageCacheControl(seconds: number, browserSeconds = 0) {
+  return browserSeconds > 0
+    ? `public, max-age=${browserSeconds}, s-maxage=${seconds}, stale-while-revalidate=86400`
+    : `public, s-maxage=${seconds}, stale-while-revalidate=86400`;
 }
 
 /**

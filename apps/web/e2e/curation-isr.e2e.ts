@@ -16,12 +16,12 @@ test("curation, design and douyin detail paths keep CDN page cache without reque
     const first = await fetch(new URL(path, app.baseUrl));
     await first.arrayBuffer();
     expect(first.ok, path).toBe(true);
-    expect(first.headers.get("cache-control") ?? "", path).toContain("s-maxage=300");
+    expect(first.headers.get("cache-control") ?? "", path).toContain("s-maxage=31536000");
 
     const second = await fetch(new URL(path, app.baseUrl));
     await second.arrayBuffer();
     expect(second.ok, path).toBe(true);
-    expect(second.headers.get("cache-control") ?? "", path).toContain("s-maxage=300");
+    expect(second.headers.get("cache-control") ?? "", path).toContain("s-maxage=31536000");
   }
 
   const excluded = await fetch(new URL("/design/2093695923801210893", app.baseUrl));

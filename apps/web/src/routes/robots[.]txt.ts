@@ -17,7 +17,7 @@ export const Route = createFileRoute("/robots.txt")({
           ].join("\n"),
           {
             headers: {
-              "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+              "Cache-Control": "public, max-age=3600, s-maxage=31536000, stale-while-revalidate=86400",
               "Content-Type": "text/plain; charset=utf-8",
             },
           },

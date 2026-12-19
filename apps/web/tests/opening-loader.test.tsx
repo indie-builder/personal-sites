@@ -94,4 +94,17 @@ describe("OpeningLoader", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(window.sessionStorage.getItem(SESSION_PLAYED_KEY)).toBe("true");
   });
+
+  it("allows clicking or pressing Escape to skip immediately", () => {
+    const { unmount } = render(<OpeningLoader />);
+    fireEvent.load(document.querySelector("img")!);
+    fireEvent.click(screen.getByRole("status"));
+    expect(screen.getByRole("status").classList.contains("opening-loader--leaving")).toBe(true);
+    unmount();
+
+    render(<OpeningLoader />);
+    fireEvent.load(document.querySelector("img")!);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("status").classList.contains("opening-loader--leaving")).toBe(true);
+  });
 });

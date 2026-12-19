@@ -8,8 +8,11 @@ import {
   isHttpCacheDisabled,
 } from "@/server/http-cache";
 
-/** 公开信息流响应共用的 CDN 缓存头（列表与详情 JSON、RSS 一致）。 */
-export const PUBLIC_FEED_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=600";
+/** 动态信息流响应共用的 CDN 缓存头（每日动态详情 JSON、RSS、sitemap 等）。 */
+export const PUBLIC_FEED_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=86400";
+
+/** 随部署冻结的只读信息流缓存头（新部署由 Vercel 自动失效）。 */
+export const STATIC_FEED_CACHE_CONTROL = "public, max-age=60, s-maxage=31536000, stale-while-revalidate=86400";
 
 const CANONICAL_UINT_PATTERN = /^(?:0|[1-9]\d*)$/u;
 const DEFAULT_ROUTE_CACHE_ENTRIES = 128;
@@ -72,6 +75,7 @@ export function createPaginatedFeedRoute<Extra = undefined>({
       .pipe(Schema.withDecodingDefaultType(Effect.sync(() => 0))),
   });
   const responseCache = new HttpResponseCache(maxCacheEntries);
+  const cacheControl = Number.isFinite(cacheTtlMs) ? PUBLIC_FEED_CACHE_CONTROL : STATIC_FEED_CACHE_CONTROL;
 
   return async function GET(request: Request) {
     const url = URL.parse(request.url);
@@ -117,7 +121,7 @@ export function createPaginatedFeedRoute<Extra = undefined>({
           );
           return createCachedPayload(JSON.stringify(data), {
             headers: {
-              "Cache-Control": PUBLIC_FEED_CACHE_CONTROL,
+              "Cache-Control": cacheControl,
               "Content-Type": "application/json",
             },
           });

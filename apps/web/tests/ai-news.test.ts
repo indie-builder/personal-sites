@@ -1,8 +1,8 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { aiNewsItemContentSchema } from "../lib/ai-news-schema";
 import {
-  aiNewsItemContentSchema,
   formatAiNewsClock,
   formatAiNewsRelativeTime,
   formatAiNewsTime,

@@ -240,16 +240,21 @@ export function readPublicRows(
   return Effect.gen(function* () {
     const rows = [];
     let lastId;
+    let totalCount = null;
     while (true) {
-      let request = client.from("ai_news_public_items").select(select).order("id").limit(500);
+      let request = lastId
+        ? client.from("ai_news_public_items").select(select).order("id").limit(500)
+        : client.from("ai_news_public_items").select(select, { count: "exact" }).order("id").limit(500);
       if (cutoff) request = request.or(`published_at.lt.${cutoff},and(published_at.is.null,synced_at.lt.${cutoff})`);
       if (changedSince)
         request = request.or(`published_at.gte.${changedSince.cutoff},synced_at.gte.${changedSince.capturedAt}`);
       if (lastId) request = request.gt("id", lastId);
-      const { data, error } = yield* io("readPublicRows", (signal) => request.abortSignal(signal));
+      const { data, count, error } = yield* io("readPublicRows", (signal) => request.abortSignal(signal));
       if (error) return yield* Effect.fail(new Error(`读取每日动态公开投影失败：${error.message}`));
+      if (totalCount === null && typeof count === "number") totalCount = count;
       if (!data?.length) return rows;
       rows.push(...data);
+      if (totalCount !== null && rows.length >= totalCount) return rows;
       lastId = data.at(-1).id;
     }
   });

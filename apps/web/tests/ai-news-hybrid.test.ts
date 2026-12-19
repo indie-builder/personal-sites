@@ -166,7 +166,7 @@ it("caches readLiveList, changedIds, and missing items within TTL and rejects ou
   await Effect.runPromise(searchAiNewsDocuments("历史模型"));
   expect(readPublicRowsMock).toHaveBeenCalledTimes(1);
 
-  vi.advanceTimersByTime(45_001);
+  vi.advanceTimersByTime(120_001);
   await Effect.runPromise(searchAiNewsDocuments("历史模型"));
   expect(readPublicRowsMock).toHaveBeenCalledTimes(2);
 
