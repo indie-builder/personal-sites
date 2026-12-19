@@ -1,10 +1,28 @@
 "use client";
 
-// 随 Ask 面板的懒加载 chunk 一起下发，避免首屏全局 CSS 多背约 34KB(gzip)。
+// 随 Ask 面板的懒加载 chunk 一起下发，只引入 askOpenuiLibrary 实际使用的样式表，
+// 替代约 363KB 的全量 components.css；KaTeX 样式随 katex JS 按需加载。
 import "@openuidev/react-ui/defaults.css";
-import "@openuidev/react-ui/components.css";
-// 公式样式与 overrides 固定的 KaTeX renderer 同版，随 Ask 一起懒加载。
-import "katex/dist/katex.min.css";
+import "@openuidev/react-ui/styles/shared.css";
+import "@openuidev/react-ui/styles/accordion.css";
+import "@openuidev/react-ui/styles/button.css";
+import "@openuidev/react-ui/styles/buttons.css";
+import "@openuidev/react-ui/styles/callout.css";
+import "@openuidev/react-ui/styles/card.css";
+import "@openuidev/react-ui/styles/cardHeader.css";
+import "@openuidev/react-ui/styles/codeBlock.css";
+import "@openuidev/react-ui/styles/entityList.css";
+import "@openuidev/react-ui/styles/iconButton.css";
+import "@openuidev/react-ui/styles/inlineHeader.css";
+import "@openuidev/react-ui/styles/markDownRenderer.css";
+import "@openuidev/react-ui/styles/separator.css";
+import "@openuidev/react-ui/styles/steps.css";
+import "@openuidev/react-ui/styles/table.css";
+import "@openuidev/react-ui/styles/tabs.css";
+import "@openuidev/react-ui/styles/tag.css";
+import "@openuidev/react-ui/styles/tagBlock.css";
+import "@openuidev/react-ui/styles/textCallout.css";
+import "@openuidev/react-ui/styles/textContent.css";
 
 import {
   Renderer,

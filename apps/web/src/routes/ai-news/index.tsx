@@ -14,7 +14,7 @@ export const Route = createFileRoute("/ai-news/")({
       GET: ({ request, next }) => redirectUnexpectedSearch(request) ?? next(),
     },
   },
-  headers: () => ({ "Cache-Control": pageCacheControl(300) }),
+  headers: () => ({ "Cache-Control": pageCacheControl(300, 30) }),
   loader: () => ({ feed: fetchAiNewsPage({ data: { limit: AI_NEWS_PAGE_SIZE, offset: 0 } }) }),
   head: () => ({
     links: canonicalLinks("/ai-news"),

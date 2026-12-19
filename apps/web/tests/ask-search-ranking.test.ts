@@ -74,4 +74,26 @@ describe("searchAskDocuments ranking", () => {
     expect(searchLocalAskDocuments).toHaveBeenNthCalledWith(1, "alpha beta gamma delta", "daily");
     expect(searchLocalAskDocuments).toHaveBeenNthCalledWith(2, "alpha", "daily");
   });
+
+  it("runs zero-exact-match fallback terms concurrently and fuses deterministically", async () => {
+    vi.mocked(searchLocalAskDocuments).mockReturnValue([]);
+    let active = 0;
+    let maxActive = 0;
+    vi.mocked(searchAiNewsDocuments).mockImplementation((query) =>
+      Effect.gen(function* () {
+        if (query === "alpha beta") return [];
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        yield* Effect.sleep("20 millis");
+        active -= 1;
+        if (query === "alpha") return [document("shared"), document("only-alpha")];
+        if (query === "beta") return [document("shared"), document("only-beta")];
+        return [];
+      }),
+    );
+
+    const results = await Effect.runPromise(searchAskDocuments("alpha beta", "ai-news"));
+    expect(maxActive).toBe(2);
+    expect(results.map(({ id }) => id)).toEqual(["shared", "only-alpha", "only-beta"]);
+  });
 });
