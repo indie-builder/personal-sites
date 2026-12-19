@@ -22,6 +22,29 @@ function occurrences(text: string, needle: string) {
 }
 
 const STAT_CHECK_INTERVAL_MS = 1_000;
+const MIN_IDF_COVERAGE = 0.5;
+const zhWordSegmenter = new Intl.Segmenter("zh-CN", { granularity: "word" });
+const SEARCH_STOPWORDS = new Set([
+  "的", "了", "是", "在", "和", "与", "及", "或", "有", "也", "都", "就", "而", "把", "被",
+  "对", "从", "到", "以", "为", "这", "那", "我", "你", "他", "她", "它", "们", "很", "更",
+  "最", "不", "没", "吗", "呢", "吧", "啊", "个", "只",
+  "一下", "什么", "关于", "如何", "怎么", "怎样", "有哪些", "给我", "请问", "那个", "哪些",
+  "知道", "需要", "麻烦", "帮我",
+  "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "of", "to", "in", "on",
+  "at", "by", "for", "with", "about", "from", "as", "or", "and", "not", "it", "its", "this",
+  "that", "these", "those", "how", "what", "which", "who", "when", "where", "why", "do", "does",
+  "did", "can", "could", "should", "would", "my", "your", "our", "their",
+]);
+
+function tokenizeSearchText(text: string): Set<string> {
+  const tokens = new Set<string>();
+  for (const segment of zhWordSegmenter.segment(text)) {
+    if (!segment.isWordLike || SEARCH_STOPWORDS.has(segment.segment)) continue;
+    tokens.add(segment.segment);
+  }
+  return tokens;
+}
+
 const LOCAL_ASK_FTS_SQL = `SELECT documents.id, bm25(ask_documents_fts, 6.0, 1.0) AS rank
         FROM ask_documents_fts
         JOIN ask_documents AS documents ON documents.rowid = ask_documents_fts.rowid
@@ -59,11 +82,14 @@ type DailySearchCorpusEntry = Omit<LocalAskDocument, "score"> & {
   lowercaseContent: string;
   lowercaseSearchText: string;
   lowercaseTitle: string;
+  titleTokens: Set<string>;
+  tokens: Set<string>;
 };
 
 type ScopePartition = {
   byId: Map<string, DailySearchCorpusEntry>;
   entries: DailySearchCorpusEntry[];
+  idf: Map<string, number>;
 };
 
 type DailySearchCorpusCache = {
@@ -102,9 +128,9 @@ function getDailySearchCorpus(): DailySearchCorpusCache {
   }
 
   const byScope: Record<LocalAskDocument["scope"], ScopePartition> = {
-    daily: { byId: new Map(), entries: [] },
-    "open-source": { byId: new Map(), entries: [] },
-    profile: { byId: new Map(), entries: [] },
+    daily: { byId: new Map(), entries: [], idf: new Map() },
+    "open-source": { byId: new Map(), entries: [], idf: new Map() },
+    profile: { byId: new Map(), entries: [], idf: new Map() },
   };
   const rows = database
     .prepare(
@@ -113,22 +139,45 @@ function getDailySearchCorpus(): DailySearchCorpusCache {
     .all();
   for (const rawRow of rows) {
     const row = decodeLocalSearchRow(rawRow);
+    const lowercaseTitle = row.title.toLocaleLowerCase("en-US");
+    const lowercaseSearchText = row.search_text.toLocaleLowerCase("en-US");
+    const titleTokens = tokenizeSearchText(lowercaseTitle);
+    const tokens = new Set(titleTokens);
+    // profile 等记录的 title/section 未必冗余写入 search_text，补并保证分词集合完整。
+    if (row.section) {
+      for (const token of tokenizeSearchText(row.section.toLocaleLowerCase("en-US"))) tokens.add(token);
+    }
+    for (const token of tokenizeSearchText(lowercaseSearchText)) tokens.add(token);
     const entry: DailySearchCorpusEntry = {
       content: row.content,
       id: row.id,
       lowercaseContent: row.content.toLocaleLowerCase("en-US"),
-      lowercaseSearchText: row.search_text.toLocaleLowerCase("en-US"),
-      lowercaseTitle: row.title.toLocaleLowerCase("en-US"),
+      lowercaseSearchText,
+      lowercaseTitle,
       publishedAt: row.published_at,
       scope: row.source_scope,
       section: row.section,
       sourceId: row.source_id,
       sourceUrl: row.source_url,
       title: row.title,
+      titleTokens,
+      tokens,
     };
     const partition = byScope[entry.scope];
     partition.entries.push(entry);
     partition.byId.set(entry.id, entry);
+  }
+  for (const partition of Object.values(byScope)) {
+    const docFreq = new Map<string, number>();
+    for (const entry of partition.entries) {
+      for (const token of entry.tokens) {
+        docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
+      }
+    }
+    const totalDocs = partition.entries.length;
+    for (const [token, df] of docFreq) {
+      partition.idf.set(token, Math.log((totalDocs + 1) / (df + 1)) + 1);
+    }
   }
   const nextCache: DailySearchCorpusCache = {
     byScope,
@@ -157,7 +206,14 @@ function searchLocalAskFts(
 }
 
 function toAskDocument(entry: DailySearchCorpusEntry, score: number): LocalAskDocument {
-  const { lowercaseContent: _content, lowercaseSearchText: _searchText, lowercaseTitle: _title, ...document } = entry;
+  const {
+    lowercaseContent: _content,
+    lowercaseSearchText: _searchText,
+    lowercaseTitle: _title,
+    titleTokens: _titleTokens,
+    tokens: _tokens,
+    ...document
+  } = entry;
   return { ...document, score };
 }
 
@@ -170,10 +226,11 @@ export function searchLocalAskDocuments(
   if (!needle) return [];
 
   const corpusCache = getDailySearchCorpus();
-  const { byId, entries } = corpusCache.byScope[scope];
+  const { byId, entries, idf } = corpusCache.byScope[scope];
   const ftsRows = searchLocalAskFts(corpusCache.ftsStatement, needle, scope, limit * 4);
+  let exactHits: LocalAskDocument[];
   if (ftsRows.length > 0) {
-    return ftsRows
+    exactHits = ftsRows
       .flatMap((row, index) => {
         const entry = byId.get(String(row.id));
         if (!entry) return [];
@@ -187,18 +244,61 @@ export function searchLocalAskDocuments(
         ];
       })
       .slice(0, limit);
+  } else {
+    const hits: LocalAskDocument[] = [];
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]!;
+      const score =
+        occurrences(entry.lowercaseTitle, needle) * 8 +
+        occurrences(entry.lowercaseSearchText, needle) * 2 +
+        occurrences(entry.lowercaseContent, needle);
+      if (score > 0) hits.push(toAskDocument(entry, score));
+    }
+    exactHits = hits
+      .sort((left, right) => right.score - left.score || (right.publishedAt ?? "").localeCompare(left.publishedAt ?? ""))
+      .slice(0, limit);
+  }
+  if (exactHits.length >= limit) return exactHits;
+
+  const queryTokens = [...tokenizeSearchText(needle)];
+  if (queryTokens.length < 2) return exactHits;
+
+  // 缺失词按最大 IDF 计入分母，避免单靠一个高频词匹配就通过覆盖率阈值。
+  const maxIdf = Math.log(entries.length + 1) + 1;
+  let totalQueryIdf = 0;
+  for (const token of queryTokens) {
+    totalQueryIdf += idf.get(token) ?? maxIdf;
   }
 
-  const hits: LocalAskDocument[] = [];
+  const seenIds = new Set(exactHits.map((hit) => hit.id));
+  const idfHits: LocalAskDocument[] = [];
   for (let index = 0; index < entries.length; index += 1) {
     const entry = entries[index]!;
-    const score =
-      occurrences(entry.lowercaseTitle, needle) * 8 +
-      occurrences(entry.lowercaseSearchText, needle) * 2 +
-      occurrences(entry.lowercaseContent, needle);
-    if (score > 0) hits.push(toAskDocument(entry, score));
+    if (seenIds.has(entry.id)) continue;
+    let matchedCount = 0;
+    let matchedIdf = 0;
+    let score = 0;
+    for (const token of queryTokens) {
+      const weight = idf.get(token);
+      if (weight === undefined) continue;
+      if (entry.titleTokens.has(token)) {
+        matchedCount += 1;
+        matchedIdf += weight;
+        score += weight * 2;
+      } else if (entry.tokens.has(token)) {
+        matchedCount += 1;
+        matchedIdf += weight;
+        score += weight;
+      }
+    }
+    if (matchedCount < 2 || matchedIdf / totalQueryIdf < MIN_IDF_COVERAGE) continue;
+    idfHits.push(toAskDocument(entry, score));
   }
-  return hits
-    .sort((left, right) => right.score - left.score || (right.publishedAt ?? "").localeCompare(left.publishedAt ?? ""))
-    .slice(0, limit);
+  if (idfHits.length === 0) return exactHits;
+  return [
+    ...exactHits,
+    ...idfHits
+      .sort((left, right) => right.score - left.score || (right.publishedAt ?? "").localeCompare(left.publishedAt ?? ""))
+      .slice(0, limit - exactHits.length),
+  ];
 }

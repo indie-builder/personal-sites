@@ -11,7 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DouyinRouteImport } from './routes/douyin'
+import { Route as FeedDotjsonRouteImport } from './routes/feed[.]json'
 import { Route as FeedDotxmlRouteImport } from './routes/feed[.]xml'
+import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as OpengraphImageRouteImport } from './routes/opengraph-image'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -19,11 +22,15 @@ import { Route as AiNewsIndexRouteImport } from './routes/ai-news/index'
 import { Route as AiNewsIdRouteImport } from './routes/ai-news/$id'
 import { Route as ApiAiNewsRouteImport } from './routes/api/ai-news'
 import { Route as ApiAskRouteImport } from './routes/api/ask'
+import { Route as ApiAtlasRouteImport } from './routes/api/atlas'
 import { Route as ApiCurationRouteImport } from './routes/api/curation'
 import { Route as ApiDesignRouteImport } from './routes/api/design'
 import { Route as ApiDouyinRouteImport } from './routes/api/douyin'
+import { Route as ApiMarkdownRouteImport } from './routes/api/markdown'
+import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiOpenSourceRouteImport } from './routes/api/open-source'
 import { Route as ApiPromptsRouteImport } from './routes/api/prompts'
+import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiXMediaRouteImport } from './routes/api/x-media'
 import { Route as CurationIndexRouteImport } from './routes/curation/index'
 import { Route as CurationIdRouteImport } from './routes/curation/$id'
@@ -50,9 +57,24 @@ const DouyinRoute = DouyinRouteImport.update({
   path: '/douyin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FeedDotjsonRoute = FeedDotjsonRouteImport.update({
+  id: '/feed.json',
+  path: '/feed.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FeedDotxmlRoute = FeedDotxmlRouteImport.update({
   id: '/feed.xml',
   path: '/feed.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsFullDottxtRoute = LlmsFullDottxtRouteImport.update({
+  id: '/llms-full.txt',
+  path: '/llms-full.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OpengraphImageRoute = OpengraphImageRouteImport.update({
@@ -90,6 +112,11 @@ const ApiAskRoute = ApiAskRouteImport.update({
   path: '/api/ask',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAtlasRoute = ApiAtlasRouteImport.update({
+  id: '/api/atlas',
+  path: '/api/atlas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCurationRoute = ApiCurationRouteImport.update({
   id: '/api/curation',
   path: '/api/curation',
@@ -105,6 +132,16 @@ const ApiDouyinRoute = ApiDouyinRouteImport.update({
   path: '/api/douyin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMarkdownRoute = ApiMarkdownRouteImport.update({
+  id: '/api/markdown',
+  path: '/api/markdown',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpRoute = ApiMcpRouteImport.update({
+  id: '/api/mcp',
+  path: '/api/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOpenSourceRoute = ApiOpenSourceRouteImport.update({
   id: '/api/open-source',
   path: '/api/open-source',
@@ -113,6 +150,11 @@ const ApiOpenSourceRoute = ApiOpenSourceRouteImport.update({
 const ApiPromptsRoute = ApiPromptsRouteImport.update({
   id: '/api/prompts',
   path: '/api/prompts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSearchRoute = ApiSearchRouteImport.update({
+  id: '/api/search',
+  path: '/api/search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiXMediaRoute = ApiXMediaRouteImport.update({
@@ -196,18 +238,25 @@ const ApiOpenSourceSlugRepositoryTreeRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/douyin': typeof DouyinRoute
+  '/feed.json': typeof FeedDotjsonRoute
   '/feed.xml': typeof FeedDotxmlRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/opengraph-image': typeof OpengraphImageRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/ai-news/$id': typeof AiNewsIdRoute
   '/api/ai-news': typeof ApiAiNewsRouteWithChildren
   '/api/ask': typeof ApiAskRoute
+  '/api/atlas': typeof ApiAtlasRoute
   '/api/curation': typeof ApiCurationRoute
   '/api/design': typeof ApiDesignRoute
   '/api/douyin': typeof ApiDouyinRoute
+  '/api/markdown': typeof ApiMarkdownRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/api/open-source': typeof ApiOpenSourceRouteWithChildren
   '/api/prompts': typeof ApiPromptsRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/x-media': typeof ApiXMediaRoute
   '/curation/$id': typeof CurationIdRoute
   '/design/$id': typeof DesignIdRoute
@@ -228,18 +277,25 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/douyin': typeof DouyinRoute
+  '/feed.json': typeof FeedDotjsonRoute
   '/feed.xml': typeof FeedDotxmlRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/opengraph-image': typeof OpengraphImageRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/ai-news/$id': typeof AiNewsIdRoute
   '/api/ai-news': typeof ApiAiNewsRouteWithChildren
   '/api/ask': typeof ApiAskRoute
+  '/api/atlas': typeof ApiAtlasRoute
   '/api/curation': typeof ApiCurationRoute
   '/api/design': typeof ApiDesignRoute
   '/api/douyin': typeof ApiDouyinRoute
+  '/api/markdown': typeof ApiMarkdownRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/api/open-source': typeof ApiOpenSourceRouteWithChildren
   '/api/prompts': typeof ApiPromptsRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/x-media': typeof ApiXMediaRoute
   '/curation/$id': typeof CurationIdRoute
   '/design/$id': typeof DesignIdRoute
@@ -261,18 +317,25 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/douyin': typeof DouyinRoute
+  '/feed.json': typeof FeedDotjsonRoute
   '/feed.xml': typeof FeedDotxmlRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/opengraph-image': typeof OpengraphImageRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/ai-news/$id': typeof AiNewsIdRoute
   '/api/ai-news': typeof ApiAiNewsRouteWithChildren
   '/api/ask': typeof ApiAskRoute
+  '/api/atlas': typeof ApiAtlasRoute
   '/api/curation': typeof ApiCurationRoute
   '/api/design': typeof ApiDesignRoute
   '/api/douyin': typeof ApiDouyinRoute
+  '/api/markdown': typeof ApiMarkdownRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/api/open-source': typeof ApiOpenSourceRouteWithChildren
   '/api/prompts': typeof ApiPromptsRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/x-media': typeof ApiXMediaRoute
   '/curation/$id': typeof CurationIdRoute
   '/design/$id': typeof DesignIdRoute
@@ -295,18 +358,25 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/douyin'
+    | '/feed.json'
     | '/feed.xml'
+    | '/llms-full.txt'
+    | '/llms.txt'
     | '/opengraph-image'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/ai-news/$id'
     | '/api/ai-news'
     | '/api/ask'
+    | '/api/atlas'
     | '/api/curation'
     | '/api/design'
     | '/api/douyin'
+    | '/api/markdown'
+    | '/api/mcp'
     | '/api/open-source'
     | '/api/prompts'
+    | '/api/search'
     | '/api/x-media'
     | '/curation/$id'
     | '/design/$id'
@@ -327,18 +397,25 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/douyin'
+    | '/feed.json'
     | '/feed.xml'
+    | '/llms-full.txt'
+    | '/llms.txt'
     | '/opengraph-image'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/ai-news/$id'
     | '/api/ai-news'
     | '/api/ask'
+    | '/api/atlas'
     | '/api/curation'
     | '/api/design'
     | '/api/douyin'
+    | '/api/markdown'
+    | '/api/mcp'
     | '/api/open-source'
     | '/api/prompts'
+    | '/api/search'
     | '/api/x-media'
     | '/curation/$id'
     | '/design/$id'
@@ -359,18 +436,25 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/douyin'
+    | '/feed.json'
     | '/feed.xml'
+    | '/llms-full.txt'
+    | '/llms.txt'
     | '/opengraph-image'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/ai-news/$id'
     | '/api/ai-news'
     | '/api/ask'
+    | '/api/atlas'
     | '/api/curation'
     | '/api/design'
     | '/api/douyin'
+    | '/api/markdown'
+    | '/api/mcp'
     | '/api/open-source'
     | '/api/prompts'
+    | '/api/search'
     | '/api/x-media'
     | '/curation/$id'
     | '/design/$id'
@@ -392,18 +476,25 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DouyinRoute: typeof DouyinRoute
+  FeedDotjsonRoute: typeof FeedDotjsonRoute
   FeedDotxmlRoute: typeof FeedDotxmlRoute
+  LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   OpengraphImageRoute: typeof OpengraphImageRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AiNewsIdRoute: typeof AiNewsIdRoute
   ApiAiNewsRoute: typeof ApiAiNewsRouteWithChildren
   ApiAskRoute: typeof ApiAskRoute
+  ApiAtlasRoute: typeof ApiAtlasRoute
   ApiCurationRoute: typeof ApiCurationRoute
   ApiDesignRoute: typeof ApiDesignRoute
   ApiDouyinRoute: typeof ApiDouyinRoute
+  ApiMarkdownRoute: typeof ApiMarkdownRoute
+  ApiMcpRoute: typeof ApiMcpRoute
   ApiOpenSourceRoute: typeof ApiOpenSourceRouteWithChildren
   ApiPromptsRoute: typeof ApiPromptsRoute
+  ApiSearchRoute: typeof ApiSearchRoute
   ApiXMediaRoute: typeof ApiXMediaRoute
   CurationIdRoute: typeof CurationIdRoute
   DesignIdRoute: typeof DesignIdRoute
@@ -435,11 +526,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DouyinRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/feed.json': {
+      id: '/feed.json'
+      path: '/feed.json'
+      fullPath: '/feed.json'
+      preLoaderRoute: typeof FeedDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/feed.xml': {
       id: '/feed.xml'
       path: '/feed.xml'
       fullPath: '/feed.xml'
       preLoaderRoute: typeof FeedDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms-full.txt': {
+      id: '/llms-full.txt'
+      path: '/llms-full.txt'
+      fullPath: '/llms-full.txt'
+      preLoaderRoute: typeof LlmsFullDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/opengraph-image': {
@@ -491,6 +603,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAskRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/atlas': {
+      id: '/api/atlas'
+      path: '/api/atlas'
+      fullPath: '/api/atlas'
+      preLoaderRoute: typeof ApiAtlasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/curation': {
       id: '/api/curation'
       path: '/api/curation'
@@ -512,6 +631,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDouyinRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/markdown': {
+      id: '/api/markdown'
+      path: '/api/markdown'
+      fullPath: '/api/markdown'
+      preLoaderRoute: typeof ApiMarkdownRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp': {
+      id: '/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/api/mcp'
+      preLoaderRoute: typeof ApiMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/open-source': {
       id: '/api/open-source'
       path: '/api/open-source'
@@ -524,6 +657,13 @@ declare module '@tanstack/react-router' {
       path: '/api/prompts'
       fullPath: '/api/prompts'
       preLoaderRoute: typeof ApiPromptsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/search': {
+      id: '/api/search'
+      path: '/api/search'
+      fullPath: '/api/search'
+      preLoaderRoute: typeof ApiSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/x-media': {
@@ -663,18 +803,25 @@ const ApiOpenSourceRouteWithChildren = ApiOpenSourceRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DouyinRoute: DouyinRoute,
+  FeedDotjsonRoute: FeedDotjsonRoute,
   FeedDotxmlRoute: FeedDotxmlRoute,
+  LlmsFullDottxtRoute: LlmsFullDottxtRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   OpengraphImageRoute: OpengraphImageRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AiNewsIdRoute: AiNewsIdRoute,
   ApiAiNewsRoute: ApiAiNewsRouteWithChildren,
   ApiAskRoute: ApiAskRoute,
+  ApiAtlasRoute: ApiAtlasRoute,
   ApiCurationRoute: ApiCurationRoute,
   ApiDesignRoute: ApiDesignRoute,
   ApiDouyinRoute: ApiDouyinRoute,
+  ApiMarkdownRoute: ApiMarkdownRoute,
+  ApiMcpRoute: ApiMcpRoute,
   ApiOpenSourceRoute: ApiOpenSourceRouteWithChildren,
   ApiPromptsRoute: ApiPromptsRoute,
+  ApiSearchRoute: ApiSearchRoute,
   ApiXMediaRoute: ApiXMediaRoute,
   CurationIdRoute: CurationIdRoute,
   DesignIdRoute: DesignIdRoute,
