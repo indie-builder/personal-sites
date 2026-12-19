@@ -124,7 +124,7 @@ README 只保留栈型概述。下表是本轮维护的版本快照，仅作参�
 | Web | TanStack Start 1.170.1（TanStack Router 1.171.0、Vite 8.4.4、Nitro 3.0.260903-beta）、React 19.3.1、Tailwind CSS 4.3.5（已移除未使用的 `@tailwindcss/postcss` / `postcss`）、shadcn CLI 4.24.1 / `@shadcn/react` 0.3.1、Radix UI 1.9.1、Motion 15.0.3、Lucide 1.94.0、OpenUI Lang 1.3.1 / UI 0.20.7、Satori 0.67.1、KaTeX 0.19.1、tw-animate-css 1.5.0；部署在 Vercel |
 | 运行时与工程工具 | Node.js `>=24.21.0 <25`（本机 24.22.2，Vercel 24.x/26.x 均受支持，26.x LTS 留作独立主版本评估）、Bun 1.5.0（包管理器、CI 与默认脚本/测试运行时）、TypeScript 7.1.2、`@types/node` 24.19.5（对齐 Node 24 运行时）、`@types/react` 19.3.4、Effect 4.2.1、Turbo 2.11.17、oxlint 1.98.0、`@shadcn/lint` 0.2.5、Portless 0.19.0；测试使用 Vitest 5.1.2、jsdom 31.3.0、Playwright 1.66.1、`e2e` 0.26.1 / `@e2e-dev/web` 0.17.2 |
 | 数据与 AI | Supabase JS 2.120.1、better-sqlite3 13.2.0、AI SDK 7.1.15 / Anthropic 4.0.125、Pi 1.10.0、Transformers.js 4.3.2、sqlite-vec 0.1.9 |
-| 原生客户端（Android） | AGP 9.5.3、Gradle 9.9.3、Kotlin 2.5.0、Compose BOM 2026.12.00、Lifecycle 2.11.1、kotlinx-serialization 1.13.0、OkHttp 5.5.1、Haze 2.2.0、CommonMark 0.33.0、compileSdk 37.1（minSdk 31，Android 12+）、JDK 17+ |
+| 原生客户端（Android） | AGP 9.5.3、Gradle 9.9.4、Kotlin 2.5.0、Compose BOM 2026.12.00、Lifecycle 2.11.1、kotlinx-serialization 1.13.0、OkHttp 5.5.1、Haze 2.3.0、CommonMark 0.33.0、compileSdk 37.1（minSdk 31，Android 12+）、JDK 17+ |
 | 原生客户端（iOS） | Xcode 27.0（27A266a）、Swift 6 语言模式、SwiftUI、iOS 26+，无第三方依赖 |
 | 原生客户端（微信小程序） | Effect 4.2.1、`bun-types` 1.5.0、`miniprogram-api-typings` 5.3.2、esbuild 0.28.2 |
 
@@ -138,7 +138,7 @@ README 只保留栈型概述。下表是本轮维护的版本快照，仅作参�
 - 既有 7 项覆盖仍被 `bun.lock` 引用，暂保留：`cross-spawn@7.0.6 → 7.1.2`、`fast-uri@3.1.8 → 3.1.9`、`ip-address → 10.7.7`、`katex → 0.19.1`、`minimatch@11.0.9 → 11.0.10`、`systeminformation@5.33.10 → 5.33.32`、`undici@7.29.1 → 7.30.5`。
 - 清理 Next.js 迁移残留：移除 `apps/web/package.json` 未使用的 `@tailwindcss/postcss` 与 `postcss`，以及 `turbo.json` 的 `NEXT_PUBLIC_*`。
 
-Android 当前 AGP 9.5.3 / Gradle 9.9.3 高于 Kotlin 2.5.0 官方 fully-supported 矩阵上限（AGP 9.4.1、Gradle 9.8.1）。本轮未触碰 Android / iOS / 本地 `video-promo/remotion`。
+Android 当前已升级至 Gradle 9.9.4、`core-ktx` 1.20.0、`activity-compose` 1.13.1、`coil` 3.7.0、`haze` 2.3.0；AGP 9.5.3 / Gradle 9.9.4 高于 Kotlin 2.5.0 官方 fully-supported 矩阵上限（AGP 9.4.1、Gradle 9.8.1），本地 Debug 构建、JVM 单测与排版/开场帧检查均通过。被忽略的本地工程 `video-promo/remotion/` 已同步至 Remotion 4.0.550、`@types/react` 19.3.4、TypeScript 7.1.2、Bun 1.5.0（冻结安装、`tsc --noEmit` 与静帧渲染通过；仍未入库）。
 
 另有两条运行时约束。Node.js 26 LTS 已发布且 Vercel 已支持 26.x，本机当前仍运行 24.22.2，保持 `engines.node` 为 `>=24.21.0 <25` 与 `@types/node` 24.x，待本机升级 Node 26 后再单独评估主版本上界。Nitro 官方 `latest` 仍为预发布版本（`3.0.261211-rc`），暂缓等 3.0 正式版；TypeScript 7.1 已发正式版并升至 7.1.2。`@steipete/bird` 0.8.0 已停止维护且无新版，按既有授权保留。
 
