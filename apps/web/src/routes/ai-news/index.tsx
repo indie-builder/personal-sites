@@ -5,7 +5,7 @@ import { FeedPage } from "@/components/page-shell";
 import { AI_NEWS_PAGE_SIZE } from "@/lib/ai-news-types";
 import { canonicalLinks } from "@/lib/metadata";
 import { pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
-import { fetchAiNewsPage } from "@/src/functions/content";
+import { fetchAiNewsPage } from "@/functions/content";
 
 // 缓存 300 秒，过期后由下一次请求触发后台合并 SQLite 历史与 Supabase 增量。
 export const Route = createFileRoute("/ai-news/")({

@@ -68,7 +68,7 @@ const build = Effect.gen(function* () {
     yield* io("miniprogram.copy.manifest", () => cp(path.join(source, name), path.join(output, name)));
   }
   yield* io("miniprogram.assets", () => mkdir(path.join(output, "assets"), { recursive: true }));
-  yield* io("miniprogram.copy.avatar", () => cp(new URL("../../../ios/ChenYuanSite/Assets.xcassets/profile_avatar.imageset/profile_avatar.png", import.meta.url), path.join(output, "assets/avatar.png")));
+  yield* io("miniprogram.copy.avatar", () => cp(new URL("../../ios/ChenYuanSite/Assets.xcassets/profile_avatar.imageset/profile_avatar.png", import.meta.url), path.join(output, "assets/avatar.png")));
   yield* io("miniprogram.navigation", () => mkdir(path.join(output, "assets/navigation"), { recursive: true }));
   for (const name of ["home", "ask", "portfolio", "about"]) {
     for (const tone of ["muted", "light", "dark"]) {

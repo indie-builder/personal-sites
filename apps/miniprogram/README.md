@@ -1,6 +1,6 @@
 # 陈远小站 · 微信小程序
 
-参考 [iOS 客户端](../../ios/README.md) 的原生微信小程序：五栏目信息流、详情阅读、流式问一问、独立作品集浏览与关于我。使用 TypeScript、WXML、WXSS 和微信原生导航；业务 I/O 与公开响应校验使用项目固定的 Effect，不引入跨端 UI 框架。实际检查结果与平台缺口见[交付记录](DELIVERY.md)，本端设计约定见 [DESIGN.md](DESIGN.md)。
+参考 [iOS 客户端](../ios/README.md) 的原生微信小程序：五栏目信息流、详情阅读、流式问一问、独立作品集浏览与关于我。使用 TypeScript、WXML、WXSS 和微信原生导航；业务 I/O 与公开响应校验使用项目固定的 Effect，不引入跨端 UI 框架。实际检查结果与平台缺口见[交付记录](DELIVERY.md)，本端设计约定见 [DESIGN.md](DESIGN.md)。
 
 ## 开发
 
@@ -84,4 +84,4 @@ bun run --filter @site/miniprogram check:templates
 5. 在 iOS 与 Android 微信真机上，开启合法域名校验，验证 SSE 中文分块、停止/后台中断、输入法与键盘安全区、媒体预览和外部来源复制。确认独立作品集接口已部署并可访问。
 6. 在开发者工具上传体验版，完成真机验收后提交微信审核并发布。仓库代码和本地构建通过不代表已上传、审核或发布。
 
-头像来源：复用本仓库 `ios/ChenYuanSite/Assets.xcassets/profile_avatar.imageset/profile_avatar.png`，构建时复制为 `dist/assets/avatar.png`，不生成替代头像。视觉沿用黑白单色平面体系与 iOS 字号/间距；不移植玻璃底栏、强制开屏或装饰性逐帧动画。
+头像来源：复用本仓库 `apps/ios/ChenYuanSite/Assets.xcassets/profile_avatar.imageset/profile_avatar.png`，构建时复制为 `dist/assets/avatar.png`，不生成替代头像。视觉沿用黑白单色平面体系与 iOS 字号/间距；不移植玻璃底栏、强制开屏或装饰性逐帧动画。

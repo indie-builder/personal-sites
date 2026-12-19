@@ -50,7 +50,7 @@ describe("public miniprogram build contract", () => {
       ...["home", "ask", "portfolio", "about"].flatMap((name) => ["muted", "light", "dark"].map((tone) => `assets/navigation/${name}-${tone}.png`))]) {
       expect(readFileSync(path.join(root, "dist", name))).toEqual(readFileSync(path.join(source, name)));
     }
-    expect(readFileSync(path.join(root, "dist/assets/avatar.png"))).toEqual(readFileSync(path.join(root, "../../ios/ChenYuanSite/Assets.xcassets/profile_avatar.imageset/profile_avatar.png")));
+    expect(readFileSync(path.join(root, "dist/assets/avatar.png"))).toEqual(readFileSync(path.join(root, "../ios/ChenYuanSite/Assets.xcassets/profile_avatar.imageset/profile_avatar.png")));
     expect(build).not.toMatch(/process\.env\.(?!NODE_ENV)|Bun\.env/);
   });
 

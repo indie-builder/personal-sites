@@ -28,7 +28,7 @@ const publicEvidence = () => ({
 });
 
 const { resetAiNewsCronHealthCacheForTests } = await import("@/lib/ai-news-sync.server");
-const { resetDataHealthCacheForTests, Route } = await import("@/src/routes/api/health/data");
+const { resetDataHealthCacheForTests, Route } = await import("@/routes/api/health/data");
 // vitest 不经过 TanStack 的 vite 插件：server handlers 挂在 route options 上。
 const GET = (Route.options.server!.handlers as {
   GET: (ctx: { request: Request }) => Response | Promise<Response>;

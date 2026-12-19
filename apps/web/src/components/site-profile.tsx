@@ -8,7 +8,7 @@ import { ParticleAvatar } from "@/components/particle-avatar";
 import { ProfileIntroduction } from "@/components/profile-introduction";
 import { ProfileTransitionBridge } from "@/components/profile-transition-bridge";
 import { MobileSectionNavigation, type SiteSection } from "@/components/site-section-navigation";
-import { siteProfile } from "../../../config/site-profile.mjs";
+import { siteProfile } from "../../../../config/site-profile.mjs";
 
 type SiteProfileProps = {
   animateOnFirstHomeVisit?: boolean;

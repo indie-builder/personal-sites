@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
-      "@": new URL("./", import.meta.url).pathname,
+      "@": new URL("./src", import.meta.url).pathname,
       "server-only": new URL("./tests/support/server-only-stub.ts", import.meta.url).pathname,
       "@tanstack/react-start/server-only": new URL("./tests/support/server-only-stub.ts", import.meta.url).pathname,
     },

@@ -6,7 +6,7 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import viteReact from "@vitejs/plugin-react";
 
-import { SECURITY_HEADERS, STATIC_IMAGE_CACHE_CONTROL } from "./lib/security-headers.ts";
+import { SECURITY_HEADERS, STATIC_IMAGE_CACHE_CONTROL } from "./src/lib/security-headers.ts";
 
 const SERVER_BINARY_ASSETS = [
   { src: path.resolve(import.meta.dirname, "data/curation.sqlite"), name: "curation.sqlite" },
@@ -17,7 +17,7 @@ const SERVER_BINARY_ASSETS = [
 export default defineConfig({
   resolve: {
     alias: {
-      "@": path.resolve(import.meta.dirname),
+      "@": path.resolve(import.meta.dirname, "src"),
     },
   },
   server: {
@@ -32,7 +32,7 @@ export default defineConfig({
       // 静态资源预压缩（gzip + brotli），本地 Node 预览与自托管部署可直接返回压缩资产。
       compressPublicAssets: { gzip: true, brotli: true },
       // 服务端启动时打开只读快照（来自 serverDir/data/ 或 cwd/data/）。
-      plugins: [path.resolve(import.meta.dirname, "server/init-data.ts")],
+      plugins: [path.resolve(import.meta.dirname, "src/server/init-data.ts")],
       // 通过 Nitro module 追加 compiled 钩子（避免 options.hooks.compiled 覆盖 Vercel 等 preset 内置的 compiled 钩子），
       // 将白名单二进制快照直接复制到 serverDir/data/（兼容 .output/server 与 Vercel __server.func），
       // 运行时直接以只读文件开库，消除 71 MB base64 JS 模块的冷启动解析与内存峰值。

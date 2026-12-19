@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
-import { createPaginatedFeedRoute } from "../lib/paginated-route";
+import { createPaginatedFeedRoute } from "../src/lib/paginated-route";
 
 const readPage = vi.fn((offset: number, _limit: number) => Effect.succeed({ hasMore: offset < 100, items: [] }));
 const GET = createPaginatedFeedRoute({ label: "测试版块", pageStep: 20, readPage });

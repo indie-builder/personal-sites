@@ -1,13 +1,13 @@
 import { Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { openSourceEntrySchema } from "../lib/open-source-schema";
-import { getOpenSourceCategoryLabel, type OpenSourceCategory } from "../lib/open-source-types";
+import { openSourceEntrySchema } from "../src/lib/open-source-schema";
+import { getOpenSourceCategoryLabel, type OpenSourceCategory } from "../src/lib/open-source-types";
 
 import { openSourceEntries } from "../../../config/open-source-curation.mjs";
-import { getOpenSourceDimensionLabel, openSourceCategories, toOpenSourceListEntry } from "../lib/open-source-types";
-import { resolveGitHubReadmeAssetUrl, resolveGitHubReadmeUrl } from "../lib/github-readme-url";
-import { buildGitHubRepositoryTree, githubRepositoryFileUrl, normalizeGitHubPath } from "../lib/github-repository-browser";
+import { getOpenSourceDimensionLabel, openSourceCategories, toOpenSourceListEntry } from "../src/lib/open-source-types";
+import { resolveGitHubReadmeAssetUrl, resolveGitHubReadmeUrl } from "../src/lib/github-readme-url";
+import { buildGitHubRepositoryTree, githubRepositoryFileUrl, normalizeGitHubPath } from "../src/lib/github-repository-browser";
 
 describe("open-source curation", () => {
   it("only exposes a curated public subset with stable, unique routes", () => {

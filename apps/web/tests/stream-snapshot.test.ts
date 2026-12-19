@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { aiNewsStreamSnapshot, curationStreamSnapshot } from "../components/stream-snapshot";
-import type { CurationListItem } from "../lib/curation-types";
+import { aiNewsStreamSnapshot, curationStreamSnapshot } from "../src/components/stream-snapshot";
+import type { CurationListItem } from "../src/lib/curation-types";
 
 // 工厂语义（头部一致、TTL、条数上限、容错）对两套快照实例各跑一遍。
 interface SnapshotCase {

@@ -5,7 +5,7 @@ import { FeedPage } from "@/components/page-shell";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import { canonicalLinks } from "@/lib/metadata";
 import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
-import { fetchDesignPage } from "@/src/functions/content";
+import { fetchDesignPage } from "@/functions/content";
 
 export const Route = createFileRoute("/design/")({
   server: {

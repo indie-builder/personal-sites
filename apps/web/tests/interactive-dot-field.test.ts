@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { InteractiveDotField } from "../components/interactive-dot-field";
+import { InteractiveDotField } from "../src/components/interactive-dot-field";
 
 describe("InteractiveDotField", () => {
   it("renders six animated lanes and twelve reduced-motion terms", () => {

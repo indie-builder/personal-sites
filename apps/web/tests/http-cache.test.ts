@@ -2,13 +2,13 @@
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { resolveLocalDataFile } from "../lib/bundled-file";
+import { resolveLocalDataFile } from "../src/lib/bundled-file";
 import {
   buildCachedHttpResponse,
   createCachedPayload,
   HttpResponseCache,
   matchesIfNoneMatch,
-} from "../server/http-cache";
+} from "../src/server/http-cache";
 import { clearSsrHtmlCache, handleServerRequest, resolveSsrHtmlCacheTtlMs } from "../src/server";
 
 afterEach(() => {

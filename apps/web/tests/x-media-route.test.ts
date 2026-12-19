@@ -2,7 +2,7 @@
 import { Schema } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getPublicDatabase } from "../lib/public-database";
+import { getPublicDatabase } from "../src/lib/public-database";
 import { limitMediaStream, Route } from "../src/routes/api/x-media";
 
 // vitest 不经过 TanStack 的 vite 插件：server handlers 挂在 route options 上。

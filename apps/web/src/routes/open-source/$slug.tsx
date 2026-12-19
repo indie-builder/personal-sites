@@ -6,7 +6,7 @@ import { DetailLoadingChrome, DetailPage, DetailTopbar, LoadingDocument } from "
 import styles from "@/components/open-source.module.css";
 import { canonicalLinks, entryShareMeta } from "@/lib/metadata";
 import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
-import { fetchOpenSourceEntry } from "@/src/functions/content";
+import { fetchOpenSourceEntry } from "@/functions/content";
 
 // 与 /curation/$id 一致：首次访问按需生成，随后五分钟内复用页面结果。
 export const Route = createFileRoute("/open-source/$slug")({

@@ -12,7 +12,7 @@ import { DetailPage, DetailTopbar } from "@/components/page-shell";import {
 } from "@/lib/ai-news-types";
 import { canonicalLinks, entryShareMeta } from "@/lib/metadata";
 import { isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
-import { fetchAiNewsItem } from "@/src/functions/content";
+import { fetchAiNewsItem } from "@/functions/content";
 
 // 条目发布后基本不可变：缓存 5 分钟（与上游同步频率一致）。
 // 唯一依赖当前时间的是相对时间展示，已移到客户端（AiNewsRelativeTime）。

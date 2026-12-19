@@ -95,7 +95,7 @@ test("shared packages stay isolated from apps and offline content tools", () => 
     assert.ok(!publicDeps.has(forbidden), `@site/public-data must not depend on ${forbidden}`);
   }
 
-  for (const base of ["apps/web/src", "apps/web/components", "apps/web/lib", "packages/effect/src", "packages/public-data/src"]) {
+  for (const base of ["apps/web/src", "packages/effect/src", "packages/public-data/src"]) {
     const dir = path.join(root, base);
     if (!existsSync(dir)) continue;
     for (const file of walkFiles(dir, (f) => /\.[cm]?[jt]sx?$/.test(f))) {
@@ -119,7 +119,7 @@ test("public web page routes declare CDN pageCacheControl headers", () => {
 });
 
 test("web stylesheets stay light-only with no dark color-scheme overrides", () => {
-  for (const base of ["apps/web/src", "apps/web/components"]) {
+  for (const base of ["apps/web/src"]) {
     const dir = path.join(root, base);
     for (const file of walkFiles(dir, (f) => f.endsWith(".css"))) {
       const content = readFileSync(file, "utf8");

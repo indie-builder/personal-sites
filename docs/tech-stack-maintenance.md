@@ -117,7 +117,7 @@ JS 使用 `bun outdated`、`bun audit --json` 辅助检查（Bun 无 `--prod` / 
 
 ## 版本基线（2026-12-19）
 
-README 只保留栈型概述。下表是本轮维护的版本快照，仅作参考；维护时仍按本文流程从仓库与官方发布源实时核对，精确依赖以各工作区 `package.json`、`bun.lock` 和 `android/gradle/libs.versions.toml` 为准。
+README 只保留栈型概述。下表是本轮维护的版本快照，仅作参考；维护时仍按本文流程从仓库与官方发布源实时核对，精确依赖以各工作区 `package.json`、`bun.lock` 和 `apps/android/gradle/libs.versions.toml` 为准。
 
 | 层 | 版本 |
 | --- | --- |
