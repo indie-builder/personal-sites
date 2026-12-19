@@ -13,7 +13,7 @@ export const Route = createFileRoute("/open-source/$slug")({
   server: {
     handlers: {
       GET: async ({ params, request, next }) => {
-        const redirect = redirectUnexpectedSearch(request);
+        const redirect = redirectUnexpectedSearch(request, { view: ["repository"] });
         if (redirect) return redirect;
         if (!isValidContentId(params.slug)) {
           const { setResponseHeader } = await import("@tanstack/react-start/server");

@@ -123,6 +123,21 @@ describe("内容单条读取", () => {
     expect(redirected?.status).toBe(308);
     expect(redirected?.headers.get("location")).toBe("/ai-news");
     expect(redirected?.headers.get("cache-control")).toBe("public, s-maxage=300");
+
+    const allowed = { view: ["repository"] } as const;
+    expect(redirectUnexpectedSearch(new Request("http://localhost/open-source/herdr?view=repository"), allowed)).toBeNull();
+    const strippedExtra = redirectUnexpectedSearch(new Request("http://localhost/open-source/herdr?view=repository&cb=123"), allowed);
+    expect(strippedExtra?.status).toBe(308);
+    expect(strippedExtra?.headers.get("location")).toBe("/open-source/herdr?view=repository");
+    const strippedInvalid = redirectUnexpectedSearch(new Request("http://localhost/open-source/herdr?view=other"), allowed);
+    expect(strippedInvalid?.status).toBe(308);
+    expect(strippedInvalid?.headers.get("location")).toBe("/open-source/herdr");
+    const strippedDuplicate = redirectUnexpectedSearch(
+      new Request("http://localhost/open-source/herdr?view=repository&view=other"),
+      allowed,
+    );
+    expect(strippedDuplicate?.status).toBe(308);
+    expect(strippedDuplicate?.headers.get("location")).toBe("/open-source/herdr?view=repository");
   });
 });
 
