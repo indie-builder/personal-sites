@@ -108,7 +108,11 @@ export const AskMessageItem = memo(function AskMessageItem({ isStreamingPlacehol
                         });
                       }}
                     >
-                      <span>【{sourceIndex + 1}】{source.title}{source.section ? ` · ${source.section}` : ""}</span>
+                      <span>
+                        <span className={styles.citationIndex}>【{sourceIndex + 1}】</span>
+                        {source.title}
+                        {source.section ? ` · ${source.section}` : ""}
+                      </span>
                       <ArrowUpRight aria-hidden="true" />
                     </a>
                   </li>

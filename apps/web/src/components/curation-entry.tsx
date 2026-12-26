@@ -87,9 +87,9 @@ export function CurationEntryView({ context, entry }: { context: CurationEntryCo
           {item.tags.length > 0 ? (
             <div className="curation-detail__tags">
               {item.tags.map((tag) => promptItem ? (
-                <Link key={tag} search={tag === "提示词" ? {} : { tag }} to="/prompts">{tag}</Link>
+                <Link key={tag} search={tag === "提示词" ? {} : { tag }} to="/prompts"><span>{tag}</span></Link>
               ) : item.source.platform === "x" ? (
-                <Link key={tag} search={{ tag }} to="/curation">{tag}</Link>
+                <Link key={tag} search={{ tag }} to="/curation"><span>{tag}</span></Link>
               ) : (
                 <em key={tag}>{tag}</em>
               ))}

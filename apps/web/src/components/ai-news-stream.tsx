@@ -1,6 +1,7 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { AI_NEWS_PAGE_SIZE, formatAiNewsClock, getAiNewsCategoryLabel, groupAiNewsByDay, listAiNewsCategories } from "@/lib/ai-news-types";
@@ -55,10 +56,13 @@ const AiNewsEntryRow = memo(function AiNewsEntryRow({
           {/* 登记列只保留出处名；(@handle) 会撑高左栏，详情页仍展示完整出处。 */}
           <span>{item.sourceName.replace(/\s*\(@[^)]+\)\s*$/, "")}</span>
           <span>{getAiNewsCategoryLabel(item.category)}</span>
-          {item.selected ? <span>精选</span> : null}
+          {item.selected ? <span className="ai-news__entry-selected">精选</span> : null}
         </div>
         <div className="ai-news__entry-copy">
-          <h3>{item.title}</h3>
+          <h3>
+            {item.title}
+            <ArrowRight aria-hidden="true" className="stream-entry__arrow" />
+          </h3>
           {item.summary ? <p>{item.summary}</p> : null}
         </div>
       </Link>

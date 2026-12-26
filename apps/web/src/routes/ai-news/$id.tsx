@@ -9,7 +9,8 @@ import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 import { DetailPage, DetailTopbar } from "@/components/page-shell";
 import { SaveToShelfButton } from "@/components/reading-shelf-drawer";
 import { markItemRead } from "@/components/reading-state";
-import { AskAboutEntryButton, SelectionAskPopover } from "@/components/selection-ask-bar";import {
+import { AskAboutEntryButton, SelectionAskPopover } from "@/components/selection-ask-bar";
+import {
   formatAiNewsTime,
   getAiNewsCategoryLabel,
   getAiNewsOriginalAction,
@@ -95,12 +96,12 @@ function AiNewsDetailPage() {
         />
 
         <header className="ai-news-detail__header">
-          <p className="ai-news-detail__kicker">
-            {getAiNewsCategoryLabel(item.category)}
-            {item.selected ? " · 精选" : ""}
-          </p>
           <h1>{item.title}</h1>
           <div className="ai-news-detail__meta">
+            <span className="ai-news-detail__category">
+              {getAiNewsCategoryLabel(item.category)}
+              {item.selected ? " · 精选" : ""}
+            </span>
             <span>{item.sourceName}</span>
             <time dateTime={item.publishedAt ?? undefined}>{formatAiNewsTime(item.publishedAt)}</time>
             <AiNewsRelativeTime publishedAt={item.publishedAt} />

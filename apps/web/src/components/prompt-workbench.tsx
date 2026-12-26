@@ -1,5 +1,6 @@
 "use client";
 
+import { Check, Copy } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { applyPromptSlots, extractPromptSlots, segmentPromptText } from "@/lib/prompt-slots";
@@ -49,7 +50,12 @@ function WorkbenchCopyButton({
       onClick={copy}
       type="button"
     >
-      {state === "copied" ? "已复制" : state === "failed" ? "复制失败，请手动选择" : label}
+      {state === "copied" ? (
+        <Check aria-hidden="true" size={13} strokeWidth={2} />
+      ) : (
+        <Copy aria-hidden="true" size={13} strokeWidth={1.75} />
+      )}
+      <span>{state === "copied" ? "已复制" : state === "failed" ? "复制失败，请手动选择" : label}</span>
     </button>
   );
 }
