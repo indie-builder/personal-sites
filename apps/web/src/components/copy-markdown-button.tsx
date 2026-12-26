@@ -2,6 +2,7 @@
 
 import { io } from "@site/effect";
 import { Effect } from "effect";
+import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import styles from "./copy-markdown-button.module.css";
@@ -89,7 +90,12 @@ export function CopyMarkdownButton({
       onClick={handleCopy}
       type="button"
     >
-      {text}
+      {state === "copied" ? (
+        <Check aria-hidden="true" size={13} strokeWidth={2} />
+      ) : (
+        <Copy aria-hidden="true" size={13} strokeWidth={1.75} />
+      )}
+      <span>{text}</span>
     </button>
   );
 }

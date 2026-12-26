@@ -66,10 +66,11 @@ const ASK_OPENUI_THEME_STYLE = {
   "--openui-font-body": "var(--font-sans)",
   "--openui-font-heading": "var(--font-sans)",
   "--openui-font-label": "var(--font-sans)",
-  "--openui-text-body-default": "400 13px/1.65 var(--font-sans)",
-  "--openui-text-body-sm": "400 13px/1.65 var(--font-sans)",
-  "--openui-text-heading-sm": "610 14px/1.45 var(--font-sans)",
-  "--openui-text-heading-md": "610 14px/1.45 var(--font-sans)",
+  "--openui-font-mono": 'var(--font-mono, "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace)',
+  "--openui-text-body-default": "400 13px/1.68 var(--font-sans)",
+  "--openui-text-body-sm": "400 13px/1.68 var(--font-sans)",
+  "--openui-text-heading-sm": "620 14px/1.45 var(--font-sans)",
+  "--openui-text-heading-md": "640 14px/1.45 var(--font-sans)",
 } as CSSProperties;
 
 function makeComponentEntry(name: string, component: unknown) {

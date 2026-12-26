@@ -60,7 +60,7 @@ export function KeyboardShortcutsDialog({
               全站搜索、阅读、列表与详情页的键盘操作说明。
             </Dialog.Description>
             <Dialog.Close aria-label="关闭快捷键说明" className={styles.closeButton} type="button">
-              <X aria-hidden="true" size={18} />
+              <X aria-hidden="true" size={18} strokeWidth={1.75} />
             </Dialog.Close>
           </div>
           <div className={styles.body}>
@@ -88,6 +88,14 @@ export function KeyboardShortcutsDialog({
                 </table>
               </section>
             ))}
+          </div>
+          <div className={styles.footer}>
+            <span className={styles.footerHint}>
+              按 <kbd className={`${styles.kbd} ${styles.footerKbd}`}>Esc</kbd> 关闭
+            </span>
+            <span className={styles.footerHint}>
+              <kbd className={`${styles.kbd} ${styles.footerKbd}`}>?</kbd> 随时唤起
+            </span>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

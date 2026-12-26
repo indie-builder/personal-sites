@@ -64,7 +64,7 @@
     align-items: stretch;
     height: auto;
     min-height: 0;
-    padding: 1rem 2rem 0;
+    padding: 1.375rem 2rem 0;
   }
 
   .curation-home:not(.curation-detail):not(.curation-home--mobile-home) .curation-home__profile-header {
@@ -120,7 +120,7 @@
 
 @media (max-width:560px) {
   .curation-home:not(.curation-detail):not(.curation-home--mobile-home) .curation-home__profile {
-    padding: 1rem 1rem 0;
+    padding: 1.375rem 1rem 0;
   }
 
 
@@ -161,7 +161,7 @@
 .curation-open-source-detail .curation-detail__header h1 {
   max-width: 40rem;
   margin: 0;
-  color: #262629;
+  color: var(--ink-strong);
   font-size: clamp(1.55rem,2.15vw,2.15rem);
   font-weight: 610;
   letter-spacing: -.038em;
@@ -174,7 +174,7 @@
 .curation-open-source-detail .curation-detail__note p {
   max-width: 38rem;
   margin: .95rem 0 0;
-  color: #3f3f42;
+  color: var(--ink-body);
   font-size: .82rem;
   line-height: 1.7;
   text-wrap: pretty;
@@ -189,7 +189,7 @@
   align-items: center;
   border-radius: 999px;
   background: var(--ink);
-  color: #fff;
+  color: var(--surface);
   font-size: .76rem;
   font-weight: 560;
   gap: .4rem;
@@ -212,7 +212,7 @@
   stroke-width: 1.7;
 }
 .curation-open-source-detail .curation-detail__cta-host {
-  color: #767676;
+  color: var(--quiet);
   font-size: .76rem;
 }
 
@@ -270,13 +270,6 @@
   }
 }
 
-.interactive-dot-field {
-  height: 11.5rem;
-}
-.interactive-dot-field::before,
-.interactive-dot-field::after {
-  width: 1rem;
-}
 .interactive-dot-field__signals {
   display: block;
   padding: 0;
@@ -306,17 +299,18 @@
 }
 .interactive-dot-field__term:nth-child(n) {
   position: static;
-  border-color: rgb(28 28 30 / 22%);
-  font-size: .6rem;
+  border-color: var(--line-strong);
+  font-size: .62rem;
   opacity: 1;
   animation: none;
 }
 .interactive-dot-field__term[data-emphasis="strong"] {
-  border-color: rgb(28 28 30 / 42%);
+  border-color: rgb(28 28 30 / 44%);
+  color: var(--ink-strong);
   font-size: .72rem;
 }
 .interactive-dot-field__term[data-emphasis="medium"] {
-  border-color: rgb(28 28 30 / 36%);
+  border-color: rgb(28 28 30 / 34%);
   font-size: .68rem;
 }
 .interactive-dot-field__signals[data-motion-paused] .interactive-dot-field__track {
@@ -335,6 +329,8 @@
   .interactive-dot-field {
     height: auto;
     min-height: 11.5rem;
+    mask-image: none;
+    -webkit-mask-image: none;
   }
   .interactive-dot-field__signals {
     position: static;
@@ -369,9 +365,36 @@
   }
 }
 
+.route-fallback__status {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0 0 .85rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: .72rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.route-fallback__code {
+  display: inline-block;
+  padding: .15rem .4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: .25rem;
+  background: var(--surface-tint);
+  color: var(--ink-strong);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.route-fallback__notice {
+  border-left: 1px dashed var(--ink-strong);
+  padding-left: 1rem;
+}
+
 /* 可访问性：统一可见焦点环与跳转链接（平面语言下用 ink 细环，不引入新颜色）。 */
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 1.5px solid var(--ink-strong);
   outline-offset: 2px;
 }
 .skip-link {
@@ -379,14 +402,15 @@
   top: .75rem;
   left: .75rem;
   z-index: 70;
-  border-radius: .4rem;
-  background: var(--ink);
-  color: #fff;
+  border-radius: .25rem;
+  background: var(--ink-strong);
+  color: var(--surface);
   font-size: .78rem;
+  font-weight: 500;
   padding: .5rem .8rem;
   text-decoration: none;
   transform: translateY(-3rem);
-  transition: transform 160ms ease;
+  transition: transform 160ms var(--ease-out);
 }
 .skip-link:focus-visible {
   transform: translateY(0);

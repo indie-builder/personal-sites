@@ -1,6 +1,7 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 
 import { formatCurationClip, formatCurationDate } from "@/lib/curation-format";
@@ -78,7 +79,10 @@ export const CurationStreamItem = memo(function CurationStreamItem({
           </div>
           <div className="curation-home__stream-copy">
             <h3>
-              <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/design/$id">{item.title}</Link>
+              <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/design/$id">
+                {item.title}
+                <ArrowRight aria-hidden="true" className="stream-entry__arrow" />
+              </Link>
             </h3>
             <p>{item.summary}</p>
             {playableMedia.length > 0 ? (
@@ -136,7 +140,10 @@ export const CurationStreamItem = memo(function CurationStreamItem({
             {item.attachments.length > 0 ? <span>{item.attachments.join(" · ")}</span> : null}
           </div>
           <div className="curation-home__stream-copy">
-            <h3>{item.title}</h3>
+            <h3>
+              {item.title}
+              <ArrowRight aria-hidden="true" className="stream-entry__arrow" />
+            </h3>
             <p>{item.summary}</p>
             <StreamClipAndTags item={item} />
           </div>
@@ -182,7 +189,10 @@ function PromptStreamEntry({ item }: { item: CurationListItem }) {
       </div>
       <div className="curation-home__stream-copy">
         <h3>
-          <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/prompts/$id">{item.title}</Link>
+          <Link data-content-id={item.id} params={{ id: item.id }} preload="intent" to="/prompts/$id">
+            {item.title}
+            <ArrowRight aria-hidden="true" className="stream-entry__arrow" />
+          </Link>
         </h3>
         <p className="prompt-entry__summary">{item.summary}</p>
         {clip ? (

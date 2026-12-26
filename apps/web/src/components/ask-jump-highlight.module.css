@@ -1,11 +1,11 @@
 @keyframes askJumpFade {
   0% {
-    background-color: color-mix(in srgb, var(--ink) 8%, var(--surface));
-    border-left-color: var(--ink);
+    background-color: color-mix(in srgb, var(--ink-strong, #111113) 9%, var(--surface, #ffffff));
+    border-left-color: var(--ink-strong, #111113);
   }
   72% {
-    background-color: color-mix(in srgb, var(--ink) 4%, var(--surface));
-    border-left-color: var(--ink);
+    background-color: var(--surface-tint, #f8f8f9);
+    border-left-color: var(--ink-strong, #111113);
   }
   100% {
     background-color: transparent;
@@ -16,16 +16,16 @@
 :global([data-ask-highlight="true"]) {
   margin-left: calc(-0.625rem - 2px);
   padding-left: 0.625rem;
-  border-left: 2px solid var(--ink);
-  background-color: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  border-left: 2px solid var(--ink-strong, #111113);
+  background-color: var(--surface-tint, #f8f8f9);
   scroll-margin-block: 5rem;
-  animation: askJumpFade 3200ms ease-out forwards;
+  animation: askJumpFade 3200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :global([data-ask-highlight="true"]) {
     animation: none;
-    background-color: color-mix(in srgb, var(--ink) 5%, var(--surface));
-    border-left-color: var(--ink);
+    background-color: var(--surface-tint, #f8f8f9);
+    border-left-color: var(--ink-strong, #111113);
   }
 }

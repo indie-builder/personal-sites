@@ -47,7 +47,7 @@ export function MobileSectionNavigation({ current }: { current: SiteSection }) {
           年鉴
         </button>
         <button className={`${styles.link} ${styles.utilityButton}`} onClick={() => openReadingShelf()} type="button">
-          {savedItems.length > 0 ? `暂存 ${savedItems.length}` : "暂存"}
+          暂存{savedItems.length > 0 ? <>{" "}<span className={styles.count}>{savedItems.length}</span></> : null}
         </button>
       </nav>
     </div>
@@ -85,7 +85,7 @@ export function ContentSectionNavigation({ current }: { current: SiteSection }) 
           title="全站检索（⌘K / /）"
           type="button"
         >
-          索引 ⌘K
+          索引{" "}<kbd className={styles.kbd}>⌘K</kbd>
         </button>
         <button
           className={`${styles.siblingLink} ${styles.utilityButton}`}
@@ -101,7 +101,7 @@ export function ContentSectionNavigation({ current }: { current: SiteSection }) 
           title="本地暂存夹（s）"
           type="button"
         >
-          {savedItems.length > 0 ? `暂存 ${savedItems.length}` : "暂存"}
+          暂存{savedItems.length > 0 ? <>{" "}<span className={styles.count}>{savedItems.length}</span></> : null}
         </button>
       </div>
     </nav>

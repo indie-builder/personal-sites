@@ -2,8 +2,8 @@
   position: fixed;
   inset: 0;
   z-index: 85;
-  background: color-mix(in srgb, var(--ink) 24%, transparent);
-  transition: opacity 160ms ease;
+  background: color-mix(in srgb, var(--ink-strong, #111113) 34%, transparent);
+  transition: opacity 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 @starting-style {
@@ -18,21 +18,23 @@
   left: 50%;
   z-index: 86;
   display: flex;
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(33rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   flex-direction: column;
-  border: 1px solid var(--ink);
-  background: var(--surface);
-  color: var(--ink);
+  overflow: hidden;
+  border: 1px solid var(--ink-strong, #111113);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #1c1c1e);
   font-family: var(--font-sans);
   outline: 0;
   transform: translate(-50%, -50%);
-  transition: opacity 160ms ease;
+  transition: opacity 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform 180ms var(--ease-stream, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 @starting-style {
   .dialog {
     opacity: 0;
+    transform: translate(-50%, calc(-50% - 4px));
   }
 }
 
@@ -41,16 +43,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  border-bottom: 1px solid var(--ink);
-  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--line, #e6e6e8);
+  background: var(--surface-tint, #f8f8f9);
+  padding: 0.55rem 0.55rem 0.55rem 1.25rem;
 }
 
 .title {
   margin: 0;
-  color: var(--ink);
-  font-size: 0.95rem;
-  font-weight: 620;
-  letter-spacing: -0.03em;
+  color: var(--ink-strong, #111113);
+  font-size: 0.96rem;
+  font-weight: 640;
+  letter-spacing: -0.025em;
 }
 
 .closeButton {
@@ -61,37 +64,53 @@
   place-items: center;
   border: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--muted, #5c5c60);
   cursor: pointer;
-  transition: color 160ms ease, background-color 160ms ease;
+  transition: color 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .closeButton:hover {
-  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
-  color: var(--ink);
+  background: var(--surface-hover, #f2f2f4);
+  color: var(--ink-strong, #111113);
 }
 
 .closeButton:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
-  color: var(--ink);
+  outline: 1.5px solid var(--ink-strong, #111113);
+  outline-offset: -6px;
+  border-radius: 4px;
+  background: var(--surface-hover, #f2f2f4);
+  color: var(--ink-strong, #111113);
 }
 
 .body {
   overflow-y: auto;
-  padding: 0.25rem 1.25rem 1.25rem;
+  padding: 0.35rem 1.25rem 1.25rem;
+  scrollbar-color: var(--line-strong, #c8c8cc) transparent;
+  scrollbar-width: thin;
+}
+
+.body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.body::-webkit-scrollbar-thumb {
+  background: var(--line-strong, #c8c8cc);
 }
 
 .group {
-  margin-top: 1rem;
+  margin-top: 1.05rem;
 }
 
 .groupTitle {
-  margin: 0 0 0.35rem;
-  color: var(--quiet);
-  font-size: 0.72rem;
+  margin: 0 0 0.4rem;
+  color: var(--quiet, #6e6e73);
+  font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 .table {
@@ -100,30 +119,43 @@
 }
 
 .table tr {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--line-subtle, #f0f0f2);
+  transition: background-color 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.table tr:first-child {
+  border-top-color: var(--line, #e6e6e8);
 }
 
 .table tr:last-child {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line, #e6e6e8);
+}
+
+.table tr:hover {
+  background: var(--surface-tint, #f8f8f9);
 }
 
 .table th,
 .table td {
-  padding: 0.55rem 0;
+  padding: 0.58rem 0.25rem;
   font-size: 0.82rem;
-  font-weight: 400;
+  font-weight: 440;
   line-height: 1.4;
   text-align: left;
   vertical-align: middle;
 }
 
 .table th {
-  color: var(--ink);
+  color: var(--ink-body, #323236);
   padding-right: 1rem;
 }
 
+.table tr:hover th {
+  color: var(--ink-strong, #111113);
+}
+
 .table td {
-  color: var(--muted);
+  color: var(--muted, #5c5c60);
   text-align: right;
   white-space: nowrap;
 }
@@ -131,39 +163,82 @@
 .keys {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
 
 .keySeparator {
-  color: var(--quiet);
-  font-size: 0.72rem;
+  color: var(--quiet, #6e6e73);
+  font-family: var(--font-mono, "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 0.7rem;
 }
 
 .kbd {
   display: inline-flex;
-  min-width: 1.6rem;
-  min-height: 1.5rem;
+  min-width: 1.65rem;
+  min-height: 1.55rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  border: 1px solid var(--line-strong, #c8c8cc);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--surface-tint, #f8f8f9);
+  color: var(--ink-strong, #111113);
+  font-family: var(--font-mono, "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 0.72rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  padding: 0 0.4rem;
+  padding: 0 0.42rem;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--line, #e6e6e8);
+  background: var(--surface-tint, #f8f8f9);
+  color: var(--quiet, #6e6e73);
+  font-size: 0.72rem;
+  padding: 0.55rem 1.25rem;
+}
+
+.footerHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.footerKbd {
+  min-width: 1.4rem;
+  min-height: 1.3rem;
+  background: var(--surface, #ffffff);
+  font-size: 0.67rem;
+  padding: 0 0.32rem;
 }
 
 :global(.curation-home__feed [data-stream-item][data-kb-active="true"]) {
-  outline: 1px solid var(--ink);
+  outline: 1px solid var(--ink-strong, #111113);
   outline-offset: -1px;
-  box-shadow: inset 3px 0 0 var(--ink);
+  box-shadow: inset 3px 0 0 var(--ink-strong, #111113);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .overlay,
   .dialog,
-  .closeButton {
+  .closeButton,
+  .table tr {
     transition: none;
+  }
+
+  @starting-style {
+    .overlay {
+      opacity: 1;
+    }
+
+    .dialog {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+    }
   }
 }

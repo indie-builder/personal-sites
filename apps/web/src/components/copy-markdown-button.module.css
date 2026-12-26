@@ -3,27 +3,31 @@
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  padding: 0 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
+  gap: 0.38rem;
+  padding: 0 0.78rem;
+  border: 1px solid var(--line, #e6e6e8);
+  border-radius: 2px;
+  background: var(--surface, #ffffff);
+  color: var(--muted, #5c5c60);
   cursor: pointer;
   font-family: var(--font-sans);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
+  font-weight: 520;
+  letter-spacing: -0.01em;
   line-height: 1;
   white-space: nowrap;
-  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+  transition: border-color 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), color 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .button:hover:not(:disabled),
 .button:focus-visible {
-  border-color: var(--ink);
-  color: var(--ink);
+  border-color: var(--ink-strong, #111113);
+  background: var(--surface-tint, #f8f8f9);
+  color: var(--ink-strong, #111113);
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--ink-strong, #111113);
   outline-offset: 2px;
 }
 
@@ -33,15 +37,22 @@
 }
 
 .button[data-state="copied"] {
-  border-color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 8%, var(--surface));
-  color: var(--ink);
+  border-color: var(--ink-strong, #111113);
+  background: var(--ink-strong, #111113);
+  color: var(--surface, #ffffff);
+}
+
+.button[data-state="copied"]:hover:not(:disabled) {
+  border-color: var(--ink, #1c1c1e);
+  background: var(--ink, #1c1c1e);
+  color: var(--surface, #ffffff);
 }
 
 .button[data-state="failed"] {
-  border-color: var(--ink);
+  border-color: var(--ink-strong, #111113);
   border-style: dashed;
-  color: var(--ink);
+  background: var(--surface-tint, #f8f8f9);
+  color: var(--ink-strong, #111113);
 }
 
 @media (prefers-reduced-motion: reduce) {

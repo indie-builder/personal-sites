@@ -14,7 +14,6 @@ import { canonicalLinks, entryShareMeta } from "@/lib/metadata";
 import { DEPLOY_FROZEN_BROWSER_SECONDS, DEPLOY_FROZEN_CDN_SECONDS, isValidContentId, NEGATIVE_CACHE_CONTROL, pageCacheControl, redirectUnexpectedSearch } from "@/lib/page-cache";
 import { fetchOpenSourceEntry } from "@/functions/content";
 
-// 与 /curation/$id 一致：首次访问按需生成，随后五分钟内复用页面结果。
 export const Route = createFileRoute("/open-source/$slug")({
   server: {
     handlers: {
@@ -75,6 +74,7 @@ function OpenSourceEntryLoading() {
 
 function OpenSourceEntryPage() {
   const { entry } = Route.useLoaderData();
+  const repositoryHost = new URL(entry.repositoryUrl).host;
 
   useEffect(() => {
     markItemRead(`os:${entry.slug}`);
@@ -104,12 +104,16 @@ function OpenSourceEntryPage() {
           backLabel="返回开源关注"
         />
 
-        <header className="curation-detail__header">
+        <header className={`curation-detail__header ${styles.detailHeader}`}>
           <h1>{entry.repository}</h1>
+          <div className={styles.detailMeta}>
+            <span>{repositoryHost}</span>
+            {entry.evidence.checkedAt ? <span>检视于 {entry.evidence.checkedAt}</span> : null}
+          </div>
         </header>
 
         {entry.personalNote ? (
-          <section aria-label="判读" className="curation-detail__section curation-detail__note">
+          <section aria-label="判读" className={`curation-detail__section curation-detail__note ${styles.detailNote}`}>
             <h2 className="curation-detail__eyebrow">判读</h2>
             <p>{entry.personalNote}</p>
           </section>
@@ -145,12 +149,12 @@ function OpenSourceEntryPage() {
           </section>
         ) : null}
 
-        <footer aria-label="来源" className="curation-detail__section curation-detail__source">
-          <a className="curation-detail__cta" href={entry.repositoryUrl} rel="noreferrer" target="_blank">
+        <footer aria-label="来源" className={`curation-detail__section curation-detail__source ${styles.detailFooter}`}>
+          <a className={`curation-detail__cta ${styles.detailCta}`} href={entry.repositoryUrl} rel="noreferrer" target="_blank">
             在 GitHub 查看仓库
             <ArrowUpRight aria-hidden="true" />
           </a>
-          <span className="curation-detail__cta-host">{new URL(entry.repositoryUrl).host}</span>
+          <span className={`curation-detail__cta-host ${styles.detailHost}`}>{repositoryHost}</span>
         </footer>
       </article>
       <SelectionAskPopover containerSelector=".curation-detail__article" contextLabel={entry.repository} scope="open-source" />

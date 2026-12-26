@@ -2,30 +2,33 @@
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  gap: 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
+  justify-content: center;
+  gap: 0.38rem;
+  border: 1px solid var(--line, #e6e6e8);
+  border-radius: 2px;
+  background: var(--surface, #ffffff);
+  color: var(--muted, #5c5c60);
   cursor: pointer;
   font-family: var(--font-sans);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 520;
+  letter-spacing: -0.01em;
   line-height: 1;
-  padding: 0 0.9rem;
+  padding: 0 0.78rem;
   white-space: nowrap;
-  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+  transition: color 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .entryButton:hover,
 .entryButton:focus-visible {
-  border-color: color-mix(in srgb, var(--ink) 32%, var(--surface));
-  color: var(--ink);
+  border-color: var(--ink-strong, #111113);
+  background: var(--surface-tint, #f8f8f9);
+  color: var(--ink-strong, #111113);
 }
 
 .entryButton:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline: 2px solid var(--ink-strong, #111113);
+  outline-offset: 2px;
 }
 
 .popover {
@@ -34,29 +37,30 @@
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  gap: 0.4rem;
-  border: 1px solid var(--ink);
+  gap: 0.42rem;
+  border: 1px solid var(--ink-strong, #111113);
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--ink-strong, #111113);
+  color: var(--surface, #ffffff);
   cursor: pointer;
   font-family: var(--font-sans);
-  font-size: 0.78rem;
-  font-weight: 500;
+  font-size: 0.76rem;
+  font-weight: 540;
+  letter-spacing: -0.01em;
   line-height: 1;
-  padding: 0 0.95rem;
+  padding: 0 1rem;
   transform: translateX(-50%);
   white-space: nowrap;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .popover:hover {
-  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  background: var(--ink, #1c1c1e);
 }
 
 .popover:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px solid var(--ink-strong, #111113);
+  outline-offset: 3px;
 }
 
 @media (max-width: 900px) {

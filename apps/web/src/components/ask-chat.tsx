@@ -7,7 +7,7 @@ import { AskMessageItem, MotionMessageScrollerItem } from "@/components/ask-mess
 import { STREAM_EASE } from "@/components/motion-tokens";
 import { useAskConversation } from "@/components/use-ask-conversation";
 import { useMediaQuery } from "@/components/use-media-query";
-import { ArrowDown, ArrowUp, Code2, CornerDownRight, Lightbulb, Square, UserRound, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Code2, CornerDownRight, Lightbulb, Square, UserRound, X } from "lucide-react";
 import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 
@@ -246,7 +246,8 @@ export function AskChat({ launch, onConsumeLaunch }: {
                         >
                           <Button onClick={() => void submit(suggestion)} size="sm" type="button" variant="ghost">
                             {(() => { const Icon = suggestionIcons[suggestionIndex]; return <Icon aria-hidden="true" data-icon="inline-start" />; })()}
-                            {suggestion}
+                            <span>{suggestion}</span>
+                            <ArrowUpRight aria-hidden="true" className={styles.suggestionArrow} />
                           </Button>
                         </m.span>
                       ))}

@@ -14,6 +14,7 @@ const RULER_TOP_PAD = 14;
 const RULER_BASELINE_Y = RULER_TOP_PAD + RULER_MAX_DOTS * RULER_DOT_STEP + 6;
 const RULER_HEIGHT = RULER_BASELINE_Y + 28;
 const MATRIX_MONTH_LIMIT = 18;
+const RULER_GUIDE_LEVELS = [0.25, 0.5, 0.75, 1] as const;
 
 export function formatNumber(value: number): string {
   return value.toLocaleString("zh-CN");
@@ -64,7 +65,8 @@ export function AtlasRulerSection({
   };
 
   const rulerWidth = Math.max(months.length * RULER_COL_WIDTH, RULER_COL_WIDTH);
-  const activeCenterX = activeIndex * RULER_COL_WIDTH + RULER_COL_WIDTH / 2;
+  const activeColumnLeft = activeIndex * RULER_COL_WIDTH;
+  const activeCenterX = activeColumnLeft + RULER_COL_WIDTH / 2;
 
   return (
     <section aria-label="月度密度标尺" className={styles.section}>
@@ -86,8 +88,30 @@ export function AtlasRulerSection({
                 viewBox={`0 0 ${rulerWidth} ${RULER_HEIGHT}`}
                 width={rulerWidth}
               >
+                <rect
+                  fill="var(--surface-tint, #f8f8f9)"
+                  height={RULER_BASELINE_Y - 2}
+                  width={RULER_COL_WIDTH}
+                  x={activeColumnLeft}
+                  y={2}
+                />
+                {RULER_GUIDE_LEVELS.map((level) => {
+                  const guideY = RULER_BASELINE_Y - Math.round(level * RULER_MAX_DOTS * RULER_DOT_STEP);
+                  return (
+                    <line
+                      key={level}
+                      stroke="var(--line-subtle, #f0f0f2)"
+                      strokeDasharray={level === 1 ? undefined : "2 3"}
+                      strokeWidth="1"
+                      x1={0}
+                      x2={rulerWidth}
+                      y1={guideY}
+                      y2={guideY}
+                    />
+                  );
+                })}
                 <line
-                  stroke="var(--line)"
+                  stroke="var(--line-strong, #c8c8cc)"
                   strokeWidth="1"
                   x1={0}
                   x2={rulerWidth}
@@ -95,12 +119,13 @@ export function AtlasRulerSection({
                   y2={RULER_BASELINE_Y}
                 />
                 <line
-                  stroke="var(--ink)"
+                  stroke="var(--ink-strong, #111113)"
+                  strokeOpacity="0.22"
                   strokeWidth="1"
                   x1={activeCenterX}
                   x2={activeCenterX}
                   y1={4}
-                  y2={RULER_BASELINE_Y + 6}
+                  y2={RULER_BASELINE_Y}
                 />
                 {months.map((entry, colIndex) => {
                   const centerX = colIndex * RULER_COL_WIDTH + RULER_COL_WIDTH / 2;
@@ -109,36 +134,49 @@ export function AtlasRulerSection({
                   return (
                     <g key={entry.month}>
                       <line
-                        stroke={isActive ? "var(--ink)" : "var(--quiet)"}
+                        stroke={isActive ? "var(--ink-strong, #111113)" : "var(--quiet, #6e6e73)"}
                         strokeOpacity={isActive ? 1 : 0.45}
-                        strokeWidth="1"
+                        strokeWidth={isActive ? "1.5" : "1"}
                         x1={centerX}
                         x2={centerX}
                         y1={RULER_BASELINE_Y}
-                        y2={RULER_BASELINE_Y + (isActive ? 6 : 4)}
+                        y2={RULER_BASELINE_Y + (isActive ? 7 : 4)}
                       />
                       {Array.from({ length: dots }, (_, dotIndex) => {
                         const y = RULER_BASELINE_Y - 6 - dotIndex * RULER_DOT_STEP;
                         const ratio = (dotIndex + 1) / RULER_MAX_DOTS;
+                        const isPeak = isActive && dotIndex === dots - 1;
                         const opacity = isActive
-                          ? Math.min(1, 0.45 + ratio * 0.55)
-                          : Math.min(0.72, 0.18 + ratio * 0.54);
+                          ? Math.min(1, 0.5 + ratio * 0.5)
+                          : Math.min(0.68, 0.16 + ratio * 0.52);
                         return (
-                          <circle
-                            cx={centerX}
-                            cy={y}
-                            fill="var(--ink)"
-                            fillOpacity={opacity}
-                            key={dotIndex}
-                            r={isActive ? 3.2 : 2.6}
-                          />
+                          <g key={dotIndex}>
+                            {isPeak ? (
+                              <circle
+                                cx={centerX}
+                                cy={y}
+                                fill="none"
+                                r={5.4}
+                                stroke="var(--ink-strong, #111113)"
+                                strokeOpacity={0.35}
+                                strokeWidth="1"
+                              />
+                            ) : null}
+                            <circle
+                              cx={centerX}
+                              cy={y}
+                              fill={isActive ? "var(--ink-strong, #111113)" : "var(--ink, #1c1c1e)"}
+                              fillOpacity={opacity}
+                              r={isActive ? 3.3 : 2.5}
+                            />
+                          </g>
                         );
                       })}
                       <text
-                        fill={isActive ? "var(--ink)" : "var(--quiet)"}
-                        fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+                        fill={isActive ? "var(--ink-strong, #111113)" : "var(--quiet, #6e6e73)"}
+                        fontFamily='var(--font-mono, "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace)'
                         fontSize="10"
-                        fontWeight={isActive ? 650 : 450}
+                        fontWeight={isActive ? 680 : 450}
                         textAnchor="middle"
                         x={centerX}
                         y={RULER_HEIGHT - 8}
@@ -212,7 +250,8 @@ export function AtlasRulerSection({
                 <div className={styles.caliperTags}>
                   {activeMonth.topTags.map((tagItem) => (
                     <span className={styles.caliperTagItem} key={tagItem.tag}>
-                      {tagItem.tag} {tagItem.count}
+                      <span>{tagItem.tag}</span>
+                      <span className={styles.caliperTagCount}>{tagItem.count}</span>
                     </span>
                   ))}
                 </div>
@@ -296,26 +335,32 @@ export function AtlasMatrixSection({
                   </th>
                   {matrixMonths.map((entry) => {
                     const count = matrix[tag]?.[entry.month] ?? 0;
+                    const isColumnActive = activeMonth === entry.month;
                     if (count <= 0 || maxCellCount <= 0) {
                       return (
                         <td
                           aria-label={`${tag}，${entry.month}，无记录`}
                           className={styles.matrixCell}
+                          data-active={isColumnActive ? "true" : undefined}
                           key={entry.month}
                         >
                           <span aria-hidden="true" className={styles.matrixEmptyDot}>
                             <svg className={styles.matrixSvg} height={22} viewBox="0 0 22 22" width={22}>
-                              <circle cx={11} cy={11} fill="var(--ink)" fillOpacity={0.14} r={1} />
+                              <circle cx={11} cy={11} fill="var(--ink, #1c1c1e)" fillOpacity={0.14} r={1} />
                             </svg>
                           </span>
                         </td>
                       );
                     }
                     const ratio = Math.sqrt(count / maxCellCount);
-                    const radius = 2.5 + ratio * 6;
-                    const opacity = 0.22 + ratio * 0.78;
+                    const radius = 2.6 + ratio * 5.8;
+                    const opacity = isColumnActive ? Math.min(1, 0.36 + ratio * 0.64) : 0.22 + ratio * 0.72;
                     return (
-                      <td className={styles.matrixCell} key={entry.month}>
+                      <td
+                        className={styles.matrixCell}
+                        data-active={isColumnActive ? "true" : undefined}
+                        key={entry.month}
+                      >
                         <button
                           aria-label={`${tag}，${entry.month}，${count} 条，点击筛选`}
                           className={styles.matrixCellButton}
@@ -341,7 +386,7 @@ export function AtlasMatrixSection({
                             <circle
                               cx={11}
                               cy={11}
-                              fill="var(--ink)"
+                              fill={isColumnActive ? "var(--ink-strong, #111113)" : "var(--ink, #1c1c1e)"}
                               fillOpacity={opacity}
                               r={radius}
                             />
