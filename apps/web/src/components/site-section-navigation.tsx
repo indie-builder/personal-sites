@@ -1,8 +1,4 @@
-import { openArchiveAtlas } from "@/components/archive-atlas-drawer";
-import { openReadingShelf } from "@/components/reading-shelf-drawer";
-import { useSavedItems } from "@/components/reading-state";
 import { SectionNavigationLink } from "@/components/section-navigation-link";
-import { openSiteSearch } from "@/components/site-search-palette";
 
 import styles from "./site-section-navigation.module.css";
 
@@ -24,7 +20,6 @@ const siblingSections: Array<{ href: SiteSectionHref; id: Exclude<SiteSection, "
 const homeSection = { href: "/" as const, id: "home" as const, label: "首页" };
 
 export function MobileSectionNavigation({ current }: { current: SiteSection }) {
-  const savedItems = useSavedItems();
   return (
     <div className={styles.mobileNavigation} data-mobile-navigation>
       <nav aria-label="内容导航" className={styles.navigation}>
@@ -40,15 +35,6 @@ export function MobileSectionNavigation({ current }: { current: SiteSection }) {
             {section.label}
           </SectionNavigationLink>
         ))}
-        <button className={`${styles.link} ${styles.utilityButton}`} onClick={() => openSiteSearch()} type="button">
-          检索
-        </button>
-        <button className={`${styles.link} ${styles.utilityButton}`} onClick={() => openArchiveAtlas()} type="button">
-          年鉴
-        </button>
-        <button className={`${styles.link} ${styles.utilityButton}`} onClick={() => openReadingShelf()} type="button">
-          暂存{savedItems.length > 0 ? <>{" "}<span className={styles.count}>{savedItems.length}</span></> : null}
-        </button>
       </nav>
     </div>
   );
@@ -58,7 +44,6 @@ export function MobileSectionNavigation({ current }: { current: SiteSection }) {
 // 整个头部共享一条细线——导航不再使用 tab 语法。桌面无独立「首页」：/ 的右侧即每日动态，
 // 「首页」只保留在移动端导航（回到展开的个人资料）。
 export function ContentSectionNavigation({ current }: { current: SiteSection }) {
-  const savedItems = useSavedItems();
   const currentSection = siblingSections.find((section) => section.id === current) ?? siblingSections[0];
   const siblings = siblingSections.filter((section) => section.id !== currentSection.id);
   return (
@@ -78,31 +63,6 @@ export function ContentSectionNavigation({ current }: { current: SiteSection }) 
             {section.label}
           </SectionNavigationLink>
         ))}
-        <span aria-hidden="true" className={styles.utilityDivider} />
-        <button
-          className={`${styles.siblingLink} ${styles.utilityButton}`}
-          onClick={() => openSiteSearch()}
-          title="全站检索（⌘K / /）"
-          type="button"
-        >
-          索引{" "}<kbd className={styles.kbd}>⌘K</kbd>
-        </button>
-        <button
-          className={`${styles.siblingLink} ${styles.utilityButton}`}
-          onClick={() => openArchiveAtlas()}
-          title="档案年鉴密度标尺"
-          type="button"
-        >
-          年鉴
-        </button>
-        <button
-          className={`${styles.siblingLink} ${styles.utilityButton}`}
-          onClick={() => openReadingShelf()}
-          title="本地暂存夹（s）"
-          type="button"
-        >
-          暂存{savedItems.length > 0 ? <>{" "}<span className={styles.count}>{savedItems.length}</span></> : null}
-        </button>
       </div>
     </nav>
   );

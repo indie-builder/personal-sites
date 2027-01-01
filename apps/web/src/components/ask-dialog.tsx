@@ -3,7 +3,6 @@
 import { Dialog } from "radix-ui";
 import { PanelRightClose, X } from "lucide-react";
 import { lazy, Suspense } from "react";
-import type { AskLaunchPayload } from "./ask-bridge";
 import styles from "./ask-assistant.module.css";
 
 const AskChat = lazy(() => import("./ask-chat").then((module) => ({ default: module.AskChat })));
@@ -11,15 +10,13 @@ const AskChat = lazy(() => import("./ask-chat").then((module) => ({ default: mod
 type AskDialogProps = {
   compact: boolean;
   instant: boolean;
-  launch?: { id: number; payload: AskLaunchPayload } | null;
   open: boolean;
   phase: "closed" | "sinking" | "open" | "closing";
   onClose: () => void;
-  onConsumeLaunch?: (id: number) => void;
   onRestoreFocus: () => void;
 };
 
-export function AskDialog({ compact, instant, launch, open, phase, onClose, onConsumeLaunch, onRestoreFocus }: AskDialogProps) {
+export function AskDialog({ compact, instant, open, phase, onClose, onRestoreFocus }: AskDialogProps) {
   return (
     <Dialog.Root modal={compact} open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
       <Dialog.Portal>
@@ -46,7 +43,7 @@ export function AskDialog({ compact, instant, launch, open, phase, onClose, onCo
             <X className={styles.mobileClose} size={20} />
           </button>
           <Suspense fallback={<p className={styles.loading} role="status">正在打开问一问…</p>}>
-            <AskChat launch={launch} onConsumeLaunch={onConsumeLaunch} />
+            <AskChat />
           </Suspense>
         </Dialog.Content>
       </Dialog.Portal>

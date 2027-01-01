@@ -61,20 +61,10 @@ test("curation feeds have no automatically detectable accessibility violations",
     }, ".curation-home__feed li { content-visibility: visible; contain-intrinsic-size: none; }");
     const violations = await browser.evaluate(() => {
       const axe = (window as typeof window & {
-        axe?: {
-          run: (context: unknown) => Promise<{
-            violations: { id: string; impact?: string | null; nodes?: { html?: string }[] }[];
-          }>;
-        };
+        axe?: { run: (context: unknown) => Promise<{ violations: { id: string }[] }> };
       }).axe;
       if (!axe) throw new Error("axe-core init script 未注入");
-      return axe.run(document).then((results) =>
-        results.violations.map((v) => ({
-          id: v.id,
-          impact: v.impact ?? null,
-          nodes: (v.nodes ?? []).map((n) => n.html ?? ""),
-        })),
-      );
+      return axe.run(document).then((results) => results.violations);
     });
     expect(violations, path).toEqual([]);
   }

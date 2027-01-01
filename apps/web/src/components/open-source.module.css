@@ -1,23 +1,3 @@
-.streamSection,
-.documentSection,
-.detailHeader,
-.detailNote,
-.detailFooter {
-  --os-ink: var(--ink, #1c1c1e);
-  --os-strong: var(--ink-strong, #111113);
-  --os-body: var(--ink-body, #323236);
-  --os-muted: var(--muted, #5c5c60);
-  --os-quiet: var(--quiet, #6e6e73);
-  --os-line-sub: var(--line-subtle, #f0f0f2);
-  --os-line: var(--line, #e6e6e8);
-  --os-line-str: var(--line-strong, #c8c8cc);
-  --os-surface: var(--surface, #ffffff);
-  --os-tint: var(--surface-tint, #f8f8f9);
-  --os-hover: var(--surface-hover, #f2f2f4);
-  --os-mono: var(--font-mono, "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  --os-ease: var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
-}
-
 .streamSection {
   padding-top: 0;
 }
@@ -33,9 +13,7 @@
 }
 
 .stream li {
-  border-top: 1px solid var(--os-line-sub);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 6.5rem;
+  border-top: 1px solid var(--line);
 }
 
 .stream li:first-child {
@@ -43,48 +21,40 @@
 }
 
 .stream li:last-child {
-  border-bottom: 1px solid var(--os-line);
+  border-bottom: 1px solid var(--line);
+}
+
+.stream li {
+  /* 关注仓库已达数百条且只增不减：屏外条目跳过布局与绘制，
+     contain-intrinsic-size 用 auto 记住已渲染高度。 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 6rem;
 }
 
 .empty {
-  margin: 1.5rem 0 0;
-  color: var(--os-quiet);
-  font-size: 0.82rem;
+  margin: 1.2rem 0 0;
+  color: #6f6f72;
+  font-size: .78rem;
 }
 
 .stream a {
   display: grid;
-  grid-template-columns: minmax(7.25rem, 8.75rem) minmax(0, 1fr);
-  column-gap: clamp(1.25rem, 2.5vw, 2.25rem);
+  grid-template-columns: minmax(7rem, 8.5rem) minmax(0, 1fr);
+  column-gap: clamp(1.25rem, 2.5vw, 2rem);
   align-items: start;
   color: inherit;
-  padding: 1.45rem 0;
+  padding: 1.5rem 0;
   text-decoration: none;
-  transition: background-color 160ms var(--os-ease);
-}
-
-.stream a:hover,
-.stream a:focus-visible {
-  background: var(--os-tint);
 }
 
 .meta {
   display: flex;
   flex-direction: column;
-  gap: 0.28rem;
-  padding-top: 0.16rem;
-  color: var(--os-quiet);
-  font-family: var(--os-mono);
-  font-size: 0.71rem;
-  font-variant-numeric: tabular-nums;
+  gap: .3rem;
+  padding-top: .14rem;
+  color: #767676;
+  font-size: .72rem;
   line-height: 1.4;
-}
-
-.meta span:first-child {
-  color: var(--os-body);
-  font-family: var(--font-sans);
-  font-size: 0.73rem;
-  font-weight: 540;
 }
 
 .copy h2,
@@ -93,137 +63,62 @@
 }
 
 .copy h2 {
-  color: var(--os-ink);
-  font-size: clamp(0.98rem, 1.08vw, 1.08rem);
-  font-weight: 600;
-  letter-spacing: -0.024em;
+  color: #303033;
+  font-size: clamp(.88rem, .95vw, 1rem);
+  font-weight: 500;
+  letter-spacing: -.018em;
   line-height: 1.32;
   text-wrap: pretty;
-  transition: color 160ms var(--os-ease);
 }
 
 .stream a:hover h2,
 .stream a:focus-visible h2 {
-  color: var(--os-strong);
+  color: var(--ink);
 }
 
 .source {
-  max-width: 40rem;
-  margin-top: 0.45rem !important;
-  color: var(--os-muted);
-  font-size: 0.86rem;
-  line-height: 1.62;
+  max-width: 38rem;
+  margin-top: .5rem !important;
+  color: #3f3f42;
+  font-size: .82rem;
+  line-height: 1.55;
 }
 
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.55rem;
-  margin-top: 0.6rem;
-  color: var(--os-quiet);
-  font-family: var(--os-mono);
-  font-size: 0.7rem;
+  gap: .25rem .55rem;
+  margin-top: .55rem;
+  color: #767676;
+  font-size: .72rem;
   line-height: 1.4;
 }
 
 .tags span:has(+ span)::after {
-  margin-left: 0.55rem;
-  color: var(--os-line-str);
+  margin-left: .55rem;
   content: "·";
-}
-
-.detailHeader {
-  display: block;
-}
-
-:global(.curation-open-source-detail) .detailHeader:global(.curation-detail__header) h1 {
-  max-width: 44rem;
-  color: var(--os-strong);
-  font-size: clamp(1.65rem, 2.35vw, 2.25rem);
-  font-weight: 650;
-  letter-spacing: -0.038em;
-  line-height: 1.22;
-}
-
-.detailMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.65rem;
-  margin-top: 0.85rem;
-  color: var(--os-quiet);
-  font-family: var(--os-mono);
-  font-size: 0.73rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.4;
-}
-
-.detailMeta span:has(+ span)::after {
-  margin-left: 0.65rem;
-  color: var(--os-line-str);
-  content: "·";
-}
-
-.detailNote :global(.curation-detail__eyebrow) {
-  padding-bottom: 0.55rem;
-  border-bottom: 1px solid var(--os-line);
-  margin-bottom: 1.15rem;
-}
-
-:global(.curation-open-source-detail) .detailNote:global(.curation-detail__note) p {
-  max-width: 42rem;
-  margin: 0;
-  padding: 0.95rem 1.15rem;
-  border-left: 2px solid var(--os-strong);
-  background: var(--os-tint);
-  color: var(--os-body);
-  font-size: 0.95rem;
-  line-height: 1.78;
-}
-
-.detailFooter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-:global(.curation-open-source-detail) .detailCta:global(.curation-detail__cta) {
-  border-radius: 2px;
-  background: var(--os-strong);
-  color: var(--os-surface);
-  padding: 0.56rem 0.88rem;
-}
-
-:global(.curation-open-source-detail) .detailHost:global(.curation-detail__cta-host) {
-  color: var(--os-quiet);
-  font-family: var(--os-mono);
-  font-size: 0.74rem;
 }
 
 .documentSection {
-  max-width: 46rem;
+  max-width: 42rem;
 }
 
 .loadingBack {
   display: inline-flex;
   align-items: center;
-  color: var(--quiet, #6e6e73);
-  gap: 0.42rem;
+  color: #737376;
+  gap: .42rem;
 }
 
 .loadingBack svg {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: .9rem;
+  height: .9rem;
 }
 
 .loadingLabel {
-  margin: 0 0 0.75rem;
-  color: var(--quiet, #6e6e73);
-  font-family: var(--font-mono, "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  font-size: 0.72rem;
+  margin: 0 0 .75rem;
+  color: #6f6f72;
+  font-size: .74rem;
 }
 
 .loadingTitle,
@@ -231,8 +126,8 @@
   display: block;
   position: relative;
   overflow: hidden;
-  border-radius: 2px;
-  background: var(--surface-hover, #f2f2f4);
+  border-radius: .2rem;
+  background: #eeeeef;
 }
 
 .loadingTitle::after,
@@ -240,7 +135,7 @@
   position: absolute;
   inset: 0;
   content: "";
-  background: linear-gradient(90deg, transparent 22%, var(--surface-tint, #f8f8f9) 50%, transparent 78%);
+  background: linear-gradient(90deg, transparent 22%, #f7f7f8 50%, transparent 78%);
   animation: document-loading-shimmer 1.3s ease-in-out infinite;
 }
 
@@ -251,12 +146,12 @@
 
 .loadingDocument {
   display: grid;
-  gap: 0.7rem;
+  gap: .7rem;
   margin-top: 1.5rem;
 }
 .loadingLine {
   width: 100%;
-  height: 0.8rem;
+  height: .8rem;
 }
 .loadingLineMedium {
   width: 78%;
@@ -265,6 +160,7 @@
   width: 48%;
 }
 
+/* shimmer 用 transform 扫过伪元素渐变层，替代 background-position 逐帧重绘。 */
 @keyframes document-loading-shimmer {
   from {
     transform: translate3d(-100%, 0, 0);
@@ -275,9 +171,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stream li,
-  .stream a,
-  .copy h2 {
+  .stream li {
     animation: none;
     transition: none;
   }
@@ -296,68 +190,56 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border-bottom: 1px solid var(--os-line);
-  background: var(--os-surface);
-  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  padding: .75rem 0;
 }
 
 .documentHeader :global(.curation-detail__eyebrow) {
   margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: 0;
 }
 
 .documentTabs {
   display: inline-flex;
   align-items: center;
-  gap: 1rem;
+  gap: .75rem;
 }
 
 .documentTab {
-  position: relative;
-  min-height: 2rem;
+  min-height: 1.5rem;
   border: 0;
   background: transparent;
-  color: var(--os-quiet);
+  color: #6f6f72;
   cursor: pointer;
-  font-family: var(--font-sans);
-  font-size: 0.76rem;
-  font-weight: 500;
-  padding: 0.3rem 0.1rem;
+  font-size: .72rem;
+  padding: .18rem 0;
+  /* 只过渡颜色（基础规则同时覆盖深色主题的取值切换），字重保持离散跳变以维持选中态对比。 */
   transition: color 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .documentTab[aria-selected="true"] {
-  color: var(--os-strong);
+  color: var(--ink);
   font-weight: 620;
-}
-
-.documentTab[aria-selected="true"]::after {
-  position: absolute;
-  right: 0;
-  bottom: -0.62rem;
-  left: 0;
-  height: 2px;
-  background: var(--os-strong);
-  content: "";
 }
 
 .documentTab:hover,
 .documentTab:focus-visible {
-  color: var(--os-strong);
+  color: var(--ink);
   outline: 0;
+  text-decoration: underline;
+  text-underline-offset: .24em;
 }
 
 .documentHint {
-  max-width: 42rem;
+  max-width: 40rem;
   margin: 1rem 0 0;
-  padding: 0.15rem 0 0.15rem 0.75rem;
-  border-left: 1px solid var(--os-line-str);
-  color: var(--os-quiet);
-  font-size: 0.76rem;
-  line-height: 1.58;
+  color: #6f6f72;
+  font-size: .75rem;
+  line-height: 1.55;
 }
 
+/* Tab 面板换场只做入场：旧面板随 display:none 即时消失，新面板由 @starting-style
+   从 opacity 0 与 translateY(.4rem)（对齐消息入场位移）淡入上浮；键盘切换落 data-instant 直接呈现。 */
 .documentPanel {
   margin-top: 1.5rem;
   transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1), transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -370,10 +252,11 @@
 @starting-style {
   .documentPanel {
     opacity: 0;
-    transform: translateY(0.4rem);
+    transform: translateY(.4rem);
   }
 }
 
+/* 同特异性下源顺序取胜：降级必须排在正常声明之后才真正生效。 */
 @media (prefers-reduced-motion: reduce) {
   .documentPanel {
     transition: none;
@@ -381,8 +264,8 @@
 }
 
 .repositoryBrowser {
-  border-top: 1px solid var(--os-line);
-  font-size: 0.8rem;
+  border-top: 1px solid var(--line);
+  font-size: .8rem;
 }
 
 .repositoryBrowserToolbar,
@@ -394,169 +277,79 @@
 }
 
 .repositoryBrowserToolbar {
-  padding: 0.8rem 0;
-  color: var(--os-muted);
-  font-family: var(--os-mono);
-  font-size: 0.75rem;
+  padding: .85rem 0;
+  color: #5f5f63;
 }
 
 .repositoryBrowserToolbar strong {
-  color: var(--os-strong);
-  font-size: 0.8rem;
+  color: var(--ink);
+  font-size: .82rem;
   font-weight: 620;
 }
 .repositoryBrowserToolbar a,
 .repositoryFileHeader a {
   display: inline-flex;
   align-items: center;
-  color: var(--os-muted);
-  gap: 0.3rem;
-  text-decoration-color: var(--os-line-str);
-  text-underline-offset: 0.2em;
+  color: #5f5f63;
+  gap: .3rem;
+  text-decoration-color: #b8b8ba;
+  text-underline-offset: .2em;
 }
 .repositoryBrowserToolbar a:hover,
 .repositoryBrowserToolbar a:focus-visible,
 .repositoryFileHeader a:hover,
 .repositoryFileHeader a:focus-visible {
-  color: var(--os-strong);
+  color: var(--ink);
   outline: 0;
 }
 .repositoryBrowserToolbar svg {
-  width: 0.8rem;
-  height: 0.8rem;
+  width: .8rem;
+  height: .8rem;
 }
 .repositoryBrowserNotice,
 .repositoryBrowserError,
 .repositoryBrowserLoading,
 .repositoryFileEmpty {
   margin: 0;
-  color: var(--os-quiet);
+  color: #737376;
   line-height: 1.65;
 }
 .repositoryBrowserNotice {
-  padding: 0 0 0.85rem;
+  padding: 0 0 .85rem;
 }
 .repositoryBrowserError {
   padding: 1rem;
-  border: 1px dashed var(--os-strong);
-  border-radius: 2px;
-  background: var(--os-tint);
-  color: var(--os-strong);
+  border: 1px solid #e2bcbc;
+  background: #fff7f7;
+  color: #994545;
 }
 .repositoryBrowserLoading {
   display: flex;
   align-items: center;
   min-height: 10rem;
   justify-content: center;
-  gap: 0.5rem;
+  gap: .5rem;
 }
 .repositoryBrowserLoading svg {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: .9rem;
+  height: .9rem;
 }
 
 .repositoryBrowserContent {
   display: grid;
   min-height: 28rem;
-  grid-template-columns: minmax(13.5rem, 0.7fr) minmax(0, 1.45fr);
-  border: 1px solid var(--os-line);
-  border-radius: 2px;
-  overflow: hidden;
+  grid-template-columns: minmax(13rem, .68fr) minmax(0, 1.45fr);
+  border: 1px solid var(--line);
 }
 .repositoryTreePane {
   overflow: auto;
   max-height: 38rem;
-  border-right: 1px solid var(--os-line);
-  background: var(--os-tint);
-  padding: 0;
-  scrollbar-width: thin;
-  scrollbar-color: var(--os-line-str) transparent;
-}
-.repositoryTreeFilter {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  border-bottom: 1px solid var(--os-line);
-  background: var(--os-tint);
-  padding: 0.5rem 0.55rem;
-}
-.repositoryTreeFilterRow {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  border: 1px solid var(--os-line);
-  border-radius: 2px;
-  background: var(--os-surface);
-  padding: 0 0.25rem 0 0.48rem;
-}
-.repositoryTreeFilterRow:has(.repositoryFilterInput:focus-visible) {
-  border-color: var(--os-strong);
-  outline: 2px solid var(--os-strong);
-  outline-offset: -2px;
-}
-.repositoryFilterIcon {
-  width: 0.78rem;
-  height: 0.78rem;
-  flex: 0 0 auto;
-  color: var(--os-quiet);
-}
-.repositoryFilterInput {
-  width: 100%;
-  min-width: 0;
-  min-height: 1.8rem;
-  border: 0;
-  background: transparent;
-  color: var(--os-strong);
-  font-family: var(--os-mono);
-  font-size: 0.72rem;
-  padding: 0.22rem 0;
-}
-.repositoryFilterInput::placeholder {
-  color: var(--os-quiet);
-  font-family: var(--font-sans);
-}
-.repositoryFilterInput:focus-visible {
-  outline: 0;
-}
-.repositoryFilterClear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  min-height: 1.5rem;
-  flex: 0 0 auto;
-  border: 0;
-  background: transparent;
-  color: var(--os-muted);
-  cursor: pointer;
-  padding: 0;
-  transition: color 140ms var(--os-ease);
-}
-.repositoryFilterClear:hover {
-  color: var(--os-strong);
-}
-.repositoryFilterClear svg {
-  width: 0.78rem;
-  height: 0.78rem;
-}
-.repositoryFilterCount {
-  margin: 0.34rem 0 0;
-  color: var(--os-quiet);
-  font-family: var(--os-mono);
-  font-size: 0.67rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.3;
-}
-.repositoryTreeEmpty {
-  margin: 0;
-  padding: 1rem 0.75rem;
-  color: var(--os-quiet);
-  font-size: 0.74rem;
-  line-height: 1.5;
+  border-right: 1px solid var(--line);
+  padding: .45rem 0;
 }
 .repositoryTree {
   margin: 0;
-  padding: 0.35rem 0 0.5rem;
+  padding: 0;
   list-style: none;
 }
 .repositoryTreeItem {
@@ -566,178 +359,68 @@
   align-items: center;
   border: 0;
   background: transparent;
-  color: var(--os-muted);
+  color: #5f5f63;
   cursor: pointer;
-  font-family: var(--os-mono);
-  font-size: 0.72rem;
-  gap: 0.34rem;
-  padding-top: 0.3rem;
-  padding-right: 0.75rem;
-  padding-bottom: 0.3rem;
+  gap: .32rem;
+  padding-top: .27rem;
+  padding-right: .7rem;
+  padding-bottom: .27rem;
   text-align: left;
-  transition: background-color 160ms var(--os-ease), color 160ms var(--os-ease);
+  transition: background-color 180ms ease, color 180ms ease;
 }
 .repositoryTreeItem:hover,
-.repositoryTreeItem:focus-visible {
-  background: var(--os-hover);
-  color: var(--os-strong);
-  outline: 0;
-}
+.repositoryTreeItem:focus-visible,
 .repositoryTreeItem[aria-current="true"] {
-  background: var(--os-surface);
-  box-shadow: inset 2px 0 0 var(--os-strong);
-  color: var(--os-strong);
-  font-weight: 600;
+  background: #f3f3f4;
+  color: var(--ink);
   outline: 0;
 }
 .repositoryTreeItem svg {
-  width: 0.82rem;
-  height: 0.82rem;
+  width: .82rem;
+  height: .82rem;
   flex: 0 0 auto;
-  color: var(--os-quiet);
+  color: #6f6f72;
   stroke-width: 1.55;
-}
-.repositoryTreeItem[aria-current="true"] svg {
-  color: var(--os-strong);
 }
 .repositoryTreeItem span {
   white-space: nowrap;
 }
 .repositoryTreeItem small {
   margin-left: auto;
-  color: var(--os-quiet);
-  font-size: 0.66rem;
-  font-variant-numeric: tabular-nums;
+  color: #767676;
+  font-size: .67rem;
 }
 .repositoryFilePane {
   min-width: 0;
   overflow: auto;
-  padding: 0 1rem 0.75rem;
-  background: var(--os-surface);
+  padding: .75rem 1rem;
+  background: #fcfcfc;
 }
 .repositoryFileHeader {
-  flex-wrap: wrap;
-  gap: 0.45rem 0.75rem;
-  margin: 0 -1rem;
-  padding: 0.65rem 1rem;
-  border-bottom: 1px solid var(--os-line);
-  background: var(--os-tint);
-  color: var(--os-muted);
+  padding-bottom: .7rem;
+  border-bottom: 1px solid var(--line);
+  color: #5f5f63;
 }
 .repositoryFileHeader code {
-  min-width: 0;
-  flex: 1 1 8rem;
   overflow: hidden;
-  color: var(--os-strong);
-  font-family: var(--os-mono);
-  font-size: 0.74rem;
-  font-weight: 560;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.repositoryFileActions {
-  display: inline-flex;
-  max-width: 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.65rem;
-  flex: 0 1 auto;
-}
-.repositoryFileAction {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  border: 1px solid var(--os-line);
-  border-radius: 2px;
-  background: var(--os-surface);
-  color: var(--os-muted);
-  cursor: pointer;
-  font-family: var(--font-sans);
-  font-size: 0.72rem;
-  font-weight: 520;
-  line-height: 1.2;
-  padding: 0.26rem 0.55rem;
-  white-space: nowrap;
-  transition: border-color 140ms var(--os-ease), color 140ms var(--os-ease), background-color 140ms var(--os-ease);
-}
-.repositoryFileAction:hover {
-  border-color: var(--os-strong);
-  background: var(--os-hover);
-  color: var(--os-strong);
-}
-.repositoryFileAction svg {
-  width: 0.76rem;
-  height: 0.76rem;
-  flex: 0 0 auto;
 }
 .repositoryFileContent {
   overflow: auto;
   max-height: 35rem;
-  margin: 0 -1rem;
-  padding: 0.65rem 0 0;
+  margin: 0;
+  padding: 1rem 0 0;
   background: transparent;
-  color: var(--os-ink);
-  font-size: 0.74rem;
-  line-height: 1.68;
-  scrollbar-width: thin;
-  scrollbar-color: var(--os-line-str) transparent;
+  color: #454548;
+  font-size: .74rem;
+  line-height: 1.65;
 }
-.repositoryCode {
-  display: grid;
-  width: 100%;
-  min-width: max-content;
+.repositoryFileContent code {
   background: transparent;
   color: inherit;
-  font-family: var(--os-mono);
   font-size: inherit;
   padding: 0;
-}
-.repositoryCodeLine {
-  display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr);
-  align-items: stretch;
-  transition: background-color 140ms var(--os-ease);
-}
-.repositoryCode[data-wide-gutter] .repositoryCodeLine {
-  grid-template-columns: 4.25rem minmax(0, 1fr);
-}
-.repositoryCodeLine[data-selected] {
-  background: var(--os-hover);
-}
-.repositoryLineNumber {
-  position: sticky;
-  left: 0;
-  border: 0;
-  border-right: 1px solid var(--os-line-sub);
-  border-left: 2px solid transparent;
-  background: var(--os-surface);
-  color: var(--os-quiet);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: inherit;
-  font-variant-numeric: tabular-nums;
-  line-height: inherit;
-  padding: 0 0.65rem 0 0.35rem;
-  text-align: right;
-  user-select: none;
-  transition: color 140ms var(--os-ease), background-color 140ms var(--os-ease);
-}
-.repositoryLineNumber:hover {
-  background: var(--os-tint);
-  color: var(--os-strong);
-}
-.repositoryCodeLine[data-selected] .repositoryLineNumber {
-  border-left-color: var(--os-strong);
-  background: var(--os-hover);
-  color: var(--os-strong);
-  font-weight: 620;
-}
-.repositoryLineText {
-  display: block;
-  min-height: 1.68em;
-  padding: 0 0.9rem 0 0.75rem;
-  white-space: pre;
-  color: var(--os-strong);
 }
 .repositoryFileEmpty {
   display: grid;
@@ -746,29 +429,22 @@
   text-align: center;
 }
 
-.repositoryBrowser[data-entrance] :is(.repositoryBrowserContent, .repositoryFileHeader, .repositoryFileContent, .repositoryBrowserError, .repositoryFileEmpty) {
-  transition: opacity 180ms var(--os-ease);
+/* 文件树首载与文件面板状态块（错误/空态/文件头+正文）都是换场：只淡入，离场即时。
+   入场只在新数据提交且面板可见时武装（data-entrance）：隐藏期间提交的响应不武装，
+   面板 hidden 往返不重播，回到已渲染内容即时呈现。 */
+.repositoryBrowser[data-entrance] :is(.repositoryBrowserContent,.repositoryFileHeader,.repositoryFileContent,.repositoryBrowserError,.repositoryFileEmpty) {
+  transition: opacity 180ms ease;
 }
 @starting-style {
-  .repositoryBrowser[data-entrance] :is(.repositoryBrowserContent, .repositoryFileHeader, .repositoryFileContent, .repositoryBrowserError, .repositoryFileEmpty) {
+  .repositoryBrowser[data-entrance] :is(.repositoryBrowserContent,.repositoryFileHeader,.repositoryFileContent,.repositoryBrowserError,.repositoryFileEmpty) {
     opacity: 0;
   }
 }
+/* 同特异性下源顺序取胜：降级必须排在正常声明之后才真正生效；
+   repositoryTreeItem 的纯色过渡按惯例在 reduce 下保留。 */
 @media (prefers-reduced-motion: reduce) {
-  .repositoryBrowser[data-entrance] :is(.repositoryBrowserContent, .repositoryFileHeader, .repositoryFileContent, .repositoryBrowserError, .repositoryFileEmpty),
-  .repositoryCodeLine,
-  .repositoryLineNumber,
-  .repositoryFileAction,
-  .repositoryFilterClear {
+  .repositoryBrowser[data-entrance] :is(.repositoryBrowserContent,.repositoryFileHeader,.repositoryFileContent,.repositoryBrowserError,.repositoryFileEmpty) {
     transition: none;
-  }
-}
-
-@media (min-width: 901px) {
-  .stream a {
-    margin-inline: -0.75rem;
-    padding-inline: 0.75rem;
-    border-radius: 2px;
   }
 }
 
@@ -778,19 +454,10 @@
   }
 
   .documentHeader {
-    padding: 0.25rem 0;
+    padding: .25rem 0;
   }
 
-  .documentTab[aria-selected="true"]::after {
-    bottom: -0.26rem;
-  }
-
-  .documentTab,
-  .detailCta,
-  .repositoryFilterClear,
-  .repositoryFileAction,
-  .repositoryBrowserToolbar a,
-  .repositoryFileHeader a {
+  .documentTab {
     display: inline-flex;
     min-width: 2.75rem;
     min-height: 2.75rem;
@@ -798,50 +465,35 @@
     justify-content: center;
   }
 
-  .repositoryFilterInput {
-    min-height: 2.75rem;
-  }
-
-  .repositoryTreeItem {
-    min-height: 2.75rem;
-  }
-
   .meta {
     flex-direction: row;
     flex-wrap: wrap;
-    gap: 0.25rem 0.55rem;
-    margin-bottom: 0.5rem;
+    gap: .25rem .55rem;
+    margin-bottom: .55rem;
     padding-top: 0;
   }
 
   .meta span:has(+ span)::after {
-    margin-left: 0.55rem;
-    color: var(--os-line-str);
+    margin-left: .55rem;
     content: "·";
   }
 }
 
 @media (max-width: 560px) {
-  :global(.curation-open-source-detail) .detailHeader:global(.curation-detail__header) h1 {
-    font-size: clamp(1.45rem, 7.5vw, 1.85rem);
-  }
   .repositoryBrowserContent {
     grid-template-columns: 1fr;
   }
   .repositoryTreePane {
     max-height: 16rem;
     border-right: 0;
-    border-bottom: 1px solid var(--os-line);
+    border-bottom: 1px solid var(--line);
   }
 }
 
 .repositoryTreeItem:focus-visible,
 .repositoryBrowserToolbar a:focus-visible,
 .repositoryFileHeader a:focus-visible,
-.repositoryFileAction:focus-visible,
-.repositoryFilterClear:focus-visible,
-.repositoryLineNumber:focus-visible,
 .documentTab:focus-visible {
-  outline: 2px solid var(--os-strong);
-  outline-offset: -2px;
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }

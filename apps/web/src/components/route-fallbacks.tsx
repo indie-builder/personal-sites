@@ -18,13 +18,10 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       <article className="ai-news-detail__article">
         <DetailTopbar backClassName="ai-news-detail__back" backHref="/" backLabel="返回首页" className="ai-news-detail__topbar" />
         <header className="ai-news-detail__header">
-          <p className="route-fallback__status">
-            <span className="route-fallback__code">ERR</span>
-            <span>页面加载失败</span>
-          </p>
+          <p className="ai-news-detail__kicker ai-news-detail__kicker--error">页面加载失败</p>
           <h1>这页内容暂时读不出来</h1>
         </header>
-        <section className="ai-news-detail__section ai-news-detail__lead route-fallback__notice" role="alert">
+        <section className="ai-news-detail__section ai-news-detail__lead" role="alert">
           <p>可能是网络波动或数据源暂时不可用，稍候重试通常可以恢复。也可以回到首页继续浏览。</p>
         </section>
         <footer className="ai-news-detail__source">
@@ -51,10 +48,7 @@ export function RouteNotFound() {
       <article className="ai-news-detail__article">
         <DetailTopbar backClassName="ai-news-detail__back" backHref="/" backLabel="返回首页" className="ai-news-detail__topbar" />
         <header className="ai-news-detail__header">
-          <p className="route-fallback__status">
-            <span className="route-fallback__code">404</span>
-            <span>页面未找到</span>
-          </p>
+          <p className="ai-news-detail__kicker">404 · 页面未找到</p>
           <h1>这页档案不在这里</h1>
         </header>
         <section className="ai-news-detail__section ai-news-detail__lead">
@@ -62,7 +56,6 @@ export function RouteNotFound() {
         </section>
         <footer className="ai-news-detail__source">
           <Link className="ai-news-detail__cta" to="/ai-news">阅读每日动态</Link>
-          <Link className="ai-news-detail__cta-host" to="/">返回首页</Link>
         </footer>
       </article>
     </DetailPage>
