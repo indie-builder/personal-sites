@@ -29,11 +29,6 @@ export function ArticleMarkdown({ source }: ArticleMarkdownProps) {
               )}
             </span>
           ),
-          table: ({ children }) => (
-            <div className="article-markdown__table-wrap">
-              <table>{children}</table>
-            </div>
-          ),
         }}
         remarkPlugins={[remarkGfm]}
         skipHtml

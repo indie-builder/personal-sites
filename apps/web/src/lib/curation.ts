@@ -4,7 +4,6 @@ import "@tanstack/react-start/server-only";
 import type Database from "better-sqlite3";
 import { Effect, Schema, Struct } from "effect";
 
-import { MONTH_PARAM_PATTERN } from "@/lib/archive-atlas-types";
 import { curationItemSchema } from "@/lib/curation-schema";
 import { CURATION_PAGE_SIZE } from "@/lib/curation-types";
 import type { CurationItem, CurationListItem } from "@/lib/curation-types";
@@ -214,7 +213,6 @@ function getCurationPageByPlatform(
   designOnly = false,
   tag: string | null = null,
   promptOnly = false,
-  month: string | null = null,
 ) {
   if (
     !Number.isSafeInteger(offset)
@@ -226,16 +224,13 @@ function getCurationPageByPlatform(
   ) {
     return Effect.fail(new Error("分页参数无效。"));
   }
-  if (month !== null && !MONTH_PARAM_PATTERN.test(month)) {
-    return Effect.fail(new Error("月份参数无效。"));
-  }
   return attempt("curation.page", () => {
     const database = getPublicDatabase();
     if (tag !== null && !readCurationTagData(promptOnly, database).set.has(tag)) {
       return { hasMore: false, items: [] };
     }
     const cache = getDatabaseCache(database);
-    const cacheKey = `${platform}|${designOnly ? 1 : 0}|${promptOnly ? 1 : 0}|${tag ?? ""}|${month ?? ""}|${offset}|${limit}`;
+    const cacheKey = `${platform}|${designOnly ? 1 : 0}|${promptOnly ? 1 : 0}|${tag ?? ""}|${offset}|${limit}`;
     if (database.readonly) {
       const cached = cache.pages.get(cacheKey);
       if (cached) return { hasMore: cached.hasMore, items: [...cached.items] };
@@ -246,13 +241,11 @@ function getCurationPageByPlatform(
         ? `${CURATION_PLATFORM} = 'x' AND ${CURATION_PROMPT_INCLUDE}`
         : `${CURATION_PLATFORM} = ?`;
     const order = ORDER_BY_PLATFORM[platform];
-    const tagClause = tag ? " AND EXISTS (SELECT 1 FROM json_each(content_json, '$.tags') WHERE value = ?)" : "";
-    const monthClause = month ? " AND substr(coalesce(collected_at, published_at), 1, 7) = ?" : "";
     const rows = selectCurationRows(
       database,
       cache,
-      `${where}${tagClause}${monthClause} ORDER BY ${order}`,
-      [...(designOnly || promptOnly ? [] : [platform]), ...(tag ? [tag] : []), ...(month ? [month] : [])],
+      `${where}${tag ? " AND EXISTS (SELECT 1 FROM json_each(content_json, '$.tags') WHERE value = ?)" : ""} ORDER BY ${order}`,
+      [...(designOnly || promptOnly ? [] : [platform]), ...(tag ? [tag] : [])],
       offset,
       limit,
     );
@@ -265,13 +258,8 @@ function getCurationPageByPlatform(
 }
 
 /** 每日关注：来源拆分后只呈现 X 条目；抖音条目由 /douyin 板块承载。 */
-export function getCurationPage(
-  offset = 0,
-  limit = CURATION_PAGE_SIZE,
-  tag: string | null = null,
-  month: string | null = null,
-) {
-  return getCurationPageByPlatform("x", offset, limit, false, tag, false, month);
+export function getCurationPage(offset = 0, limit = CURATION_PAGE_SIZE, tag: string | null = null) {
+  return getCurationPageByPlatform("x", offset, limit, false, tag);
 }
 
 /** 全库主题计数及首条 ID，不受已加载分页限制；首条用于校验返回列表的会话快照。
